@@ -21,7 +21,10 @@ def environment(root):
 def run():
     import server
     ui = ROOT / "mfa"
+    import upgrade_worker
     engine = server.Engine(ROOT)
+    engine.desktop_ui = True
+    engine.prepare_upgrade = upgrade_worker.prepare
     phone = server.Phone(engine)
     try:
         http = server._serve(engine, phone, "127.0.0.1", server.LOCAL_PORT)
@@ -45,6 +48,8 @@ def run():
             until = time.monotonic() + 20
             while engine.busy() and time.monotonic() < until:
                 time.sleep(.2)
+    if getattr(engine, "pending_update", None) and not engine.busy():
+        upgrade_worker.launch(engine.pending_update)
 
 
 if __name__ == "__main__":

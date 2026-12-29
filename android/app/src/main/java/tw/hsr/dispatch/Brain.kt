@@ -42,6 +42,7 @@ object Brain {
                 }
             }
         }
+        File(root, "update.apk").delete()
         mark.writeText(stamp)
     }
 }

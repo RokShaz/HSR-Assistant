@@ -300,6 +300,8 @@ class Base:
     def start(self, task, again=None, **options):
         """again：手機版跑到一半 App 被關掉時留下的記號，照它接著跑，做完的步驟不重做。"""
         with self.lock:
+            if getattr(self, "installing", False):
+                raise Problem("即將安裝更新，請稍後再開始。")
             if self.busy():
                 raise Problem(f"正在跑「{self.job.title}」，先停止才能換別的")
             if task not in self.TASKS:

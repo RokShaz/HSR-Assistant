@@ -27,6 +27,7 @@ internal sealed partial class Dashboard
     static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets");
     static readonly HttpClient Client = new(new HttpClientHandler {UseProxy=false, AllowAutoRedirect=false})
         {BaseAddress=new Uri("http://127.0.0.1:8720/api/"), Timeout=TimeSpan.FromSeconds(5)};
+    readonly Window mainWindow;
     readonly Grid overlay = GridOf("202,*","*");
     readonly StackPanel navigation = Stack(4);
     readonly ScrollViewer content = new();
@@ -55,6 +56,7 @@ internal sealed partial class Dashboard
 
     Dashboard(Window w, Grid host)
     {
+        mainWindow=w;
         w.MinWidth=880;
         w.MinHeight=590;
         overlay.Background=Brush(Wash);
@@ -115,7 +117,7 @@ internal sealed partial class Dashboard
     {
         navigation.Children.Clear();
         foreach(var (icon,name) in new[]{("\uE80F","總覽"),("\uE9D5","任務"),("\uE768","單項執行"),
-            ("\uE823","每日排程"),("\uE9F9","執行紀錄"),("\uE897","使用說明")})
+            ("\uE823","每日排程"),("\uE9F9","執行紀錄"),("\uE897","使用說明"),("\uE895","版本更新")})
             navigation.Children.Add(Nav(icon,name,()=>Go(name)));
     }
 
@@ -133,7 +135,7 @@ internal sealed partial class Dashboard
             if(request!=generation) return;
             online=false;
         } finally {loading=false;}
-        var next=DateTime.Now.Hour+"|"+online+"|"+state["env"]?["code"]+"|"+state["settings"]?["schedule"]+"|"+Modes+"|"+Job+"|"+state["log"]?["count"];
+        var next=DateTime.Now.Hour+"|"+online+"|"+state["env"]?["code"]+"|"+state["settings"]?["schedule"]+"|"+Modes+"|"+Job+"|"+state["log"]?["count"]+"|"+state["update"];
         if(next!=stamp){ stamp=next; Render(); }
     }
 

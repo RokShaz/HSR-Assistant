@@ -136,6 +136,30 @@ class Bridge(private val context: Context) {
     }
 
     /** 打開系統的分享選單，把紀錄檔傳出去。要不要傳、傳給誰都由玩家選。 */
+    @Suppress("DEPRECATION")
+    fun installUpdate(): String {
+        val pm = context.packageManager
+        val apk = File(context.filesDir, "root/update.apk")
+        val update = pm.getPackageArchiveInfo(apk.path, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: return "無法讀取 APK，請重新下載。"
+        val current = pm.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+        if (update.packageName != context.packageName || update.longVersionCode <= current.longVersionCode)
+            return "套件名稱或版本碼不符，已取消安裝。"
+        val signer = update.signingInfo?.apkContentsSigners?.singleOrNull() ?: return "無法驗證更新簽章。"
+        if (signer != current.signingInfo?.apkContentsSigners?.singleOrNull())
+            return "更新簽章與本機不同，已取消安裝。請保留原有資料。"
+        if (!pm.canRequestPackageInstalls()) {
+            context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return "若要安裝，請允許此來源，返回後再按安裝。"
+        }
+        val uri = Uri.Builder().scheme("content").authority("${context.packageName}.report")
+            .appendPath("installer").appendPath("update.apk").build()
+        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        return "請在 Android 系統安裝畫面確認。"
+    }
+
     fun share(path: String) {
         val uri = Uri.Builder().scheme("content").authority("${context.packageName}.report")
             .appendPath(File(path).name).build()

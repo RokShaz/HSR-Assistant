@@ -349,7 +349,7 @@ let timer;
 async function loop() {
   clearTimeout(timer);
   await refresh();
-  timer = setTimeout(loop, document.hidden ? 15000 : (busy() || S?.env.countdown) ? 1000 : 4000);
+  timer = setTimeout(loop, document.hidden ? 15000 : (busy() || S?.env.countdown || ["checking","downloading","installing"].includes(S?.update?.phase)) ? 1000 : 4000);
 }
 const busy = () => S && S.job && S.job.state === "running";
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
@@ -653,13 +653,24 @@ function drawSetup() {
   ${part("攻略資料", `<div class="field"><small>${S.guide.count} 名角色，遊戲 ${esc(S.guide.game)} 版，整理於 ${esc(S.guide.built_at)}。每次改版後更新一次。來源是 Fribbels 的遺器最佳化工具與 StarRailRes。</small><div class="row"><button class="btn" data-act="start" data-v="guide" ${busy() ? "disabled" : ""}>更新攻略</button></div></div>`)}
   ${here ? part("用手機遙控這台電腦", `${sw("phone", "讓手機連進來", "同一個 Wi-Fi、掃過 QR Code 的手機才進得來", s.phone)}<div class="row" style="margin-top:.75rem"><button class="btn" data-act="phone">顯示 QR Code</button></div>`) : ""}
   ${phone ? "" : part("三月七小助手", `<div class="field"><small>${S.env.version ? `版本 ${esc(S.env.version)}` : "還沒連上"}${S.env.folder ? `，位置 ${esc(S.env.folder)}` : ""}</small><div class="row">${here && S.env.version ? `<button class="btn" data-act="open">打開三月七</button>` : ""}<button class="btn" data-act="restore" ${S.can_restore && !busy() ? "" : "disabled"}>還原三月七原本的設定</button></div><small style="margin-top:.5rem">調度台會改它的隊伍、體力計畫和玩法開關。還原只會改回這幾項，你自己改過的其他設定不動。</small></div>`)}
-  ${part("下載與更新", `<div class="downloads"><small>${phone ? "Android · arm64" : "Windows · x64"}　${esc(S.app)} 測試版</small>
-    <a href="https://github.com/RokShaz/HSR-Assistant/releases" rel="noreferrer">GitHub 下載 · ${phone ? "Android APK" : "Windows ZIP"}</a>
-    ${here || phone ? '<div><button class="btn" data-act="updates">檢查版本</button></div><small id="update-result" role="status">MirrorChyan 尚未接入，請使用 GitHub。</small>' : ""}</div>`)}
+  ${part("下載與更新", `<div class="downloads"><small>${phone ? "Android · arm64" : "Windows · x64"}　${esc(S.update?.current || S.app)}</small>
+    <a href="https://github.com/RokShaz/HSR-Assistant/releases" rel="noreferrer">GitHub 發行紀錄</a>
+    ${here || phone ? '<div id="update-panel" role="status"></div>' : ""}</div>`)}
   <p class="tip" style="margin-top:1.75rem">版本 ${esc(S.app)}。以 AGPL-3.0 授權，用到的作品與授權列在${phone ? "GitHub 原始碼的" : ""} licenses 資料夾。</p>`);
 }
 
 /* ---------- 畫面 ---------- */
+function drawUpdate(){
+  const box=$("#update-panel"), u=S?.update;
+  if(!box || !u) return;
+  const disabled=["checking","downloading","installing","restart"].includes(u.phase);
+  const button=(key,text,off)=>'<button class="btn" data-act="updates" data-v="'+key+'" '+(off?'disabled':'')+'>'+text+'</button>';
+  const html='<p style="margin:.6rem 0">'+esc(u.message)+'</p><div class="row">'+
+    button("check","檢查更新",disabled)+
+    (u.phase==="available"?button("download","下載新版",false):"")+
+    (u.phase==="ready"?button("install",onPhone()?"開啟系統安裝程式":"結束時套用並重啟",busy()||S.env.countdown):"")+'</div>';
+  if(box.dataset.rendered!==html){box.innerHTML=html;box.dataset.rendered=html;}
+}
 function drawQueue() {
   if (!S) return;
   $("#platform").textContent = (onPhone() ? "Android" : "Windows") + " · " + S.app;
@@ -670,7 +681,7 @@ function drawQueue() {
 }
 function draw() {
   drawQueue();
-  drawSign(); drawControls(); drawRoute(); drawMore(); drawJade(); drawTeams(); drawBuild(); drawSetup();
+  drawSign(); drawControls(); drawRoute(); drawMore(); drawJade(); drawTeams(); drawBuild(); drawSetup(); drawUpdate();
   $(".phone-link").hidden = !(S && S.local);
   document.querySelectorAll(".face[data-a]").forEach(load);
 }
@@ -787,15 +798,8 @@ document.addEventListener("click", async ev => {
   if (act === "preview-game") return previewGame();
   if (act === "jump-single") return $("#single-panel")?.scrollIntoView({block:"start"});
   if (act === "updates") {
-    const status = $("#update-result");
     b.disabled = true;
-    status.textContent = "檢查中…";
-    try {
-      const response = await fetch("/api/updates", {cache:"no-store"});
-      if (!response.ok) throw Error();
-      status.textContent = (await response.json()).message;
-    } catch { status.textContent = "檢查失敗，請使用 GitHub。"; }
-    finally { b.disabled = false; }
+    try { await post("/api/updates",{action:v}); } finally { b.disabled = false; }
     return;
   }
   if (act === "retry") return loop();

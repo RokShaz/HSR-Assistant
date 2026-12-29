@@ -82,6 +82,28 @@ internal sealed partial class Dashboard
                 buttons.Children.Add(Button("停用排程",()=>Send("settings",new{schedule=(string)null}),false,"",Free&&Schedule!=null));
                 s.Children.Add(buttons);root.Children.Add(Card(s));
             }
+            if(page=="版本更新"){
+                var s=Stack(14);
+                var update=state["update"] as JObject??new JObject();
+                string phase=(string)update["phase"];
+                bool pending=phase=="checking" || phase=="downloading" || phase=="installing" || phase=="restart";
+                s.Children.Add(Text("星鐵調度台  ·  Windows x64",18,Ink,true));
+                s.Children.Add(Pill("目前版本  "+(string)update["current"],Blue,"#EAF1FF"));
+                s.Children.Add(Paragraph((string)update["message"]??"等待版本資訊…"));
+                if(phase=="downloading")
+                    s.Children.Add(new ProgressBar{Maximum=100,Value=(int?)update["percent"]??0});
+                var actions=Row(10);
+                actions.Children.Add(Button("檢查更新",()=>Send("updates",new{action="check"}),false,"\uE72C",online&&!sending&&!pending));
+                if(phase=="available")
+                    actions.Children.Add(Button("下載新版",()=>Send("updates",new{action="download"}),true,"\uE896",online&&!sending));
+                if(phase=="ready")
+                    actions.Children.Add(Button("準備安裝",()=>Send("updates",new{action="install"}),true,"\uE895",Free));
+                if(phase=="restart")
+                    actions.Children.Add(Button("關閉並重啟",()=>mainWindow.Close(),true,"\uE777",Free));
+                s.Children.Add(actions);
+                s.Children.Add(Paragraph("從 GitHub 下載完整整合包，核對 SHA-256 後才可安裝。請先停止任務。更新時保留 userdata 和 MFA 設定，舊程式會留在 .hsr-backup- 開頭的資料夾。"));
+                root.Children.Add(Card(s));
+            }
             if(page=="使用說明"){
                 var s=Stack(16);
                 foreach(var line in new[]{"1   開啟「詳細設定」，在本機網頁完成三月七助手設定，確認遊戲路徑。",

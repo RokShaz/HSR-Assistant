@@ -117,9 +117,13 @@ class Pages(BaseHTTPRequestHandler):
             return self.file(self.web / url.path[1:], kind, "max-age=86400")
         if url.path == "/api/updates" and (self.is_local() or self.engine.kind == "phone"):
             import updates
-            return self.json({"message": updates.check(self.engine.kind)})
+            return self.json(updates.updater(self.engine).state)
         if url.path == "/api/state":
-            return self.json(views.snapshot(self.engine, self.is_local(), self.links()))
+            snapshot = views.snapshot(self.engine, self.is_local(), self.links())
+            if self.is_local() or self.engine.kind == "phone":
+                import updates
+                snapshot["update"] = updates.updater(self.engine).state
+            return self.json(snapshot)
         if url.path == "/api/plan":
             return self.json(views.plan_view(self.engine))
         if url.path == "/api/jade":
@@ -161,6 +165,12 @@ class Pages(BaseHTTPRequestHandler):
 
     def _act(self, path, data):
         engine = self.engine
+        if path == "/api/updates":
+            if not self.is_local() and engine.kind != "phone":
+                raise Problem("更新需要在本機確認。")
+            import updates
+            updates.updater(engine).command(data.get("action"))
+            return
         if self.act(path, data):
             return
         if path == "/api/start":

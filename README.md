@@ -6,9 +6,9 @@
 
 用畫面辨識安排《崩壞：星穹鐵道》的日常、體力與領獎任務。
 
-[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.7/HSR-Auto-Windows-x64.zip)
-[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.7/HSR-Auto-debug.apk)
-[![版本](https://img.shields.io/badge/4.9.0-beta.7-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.7)
+[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Windows-x64.zip)
+[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Android-arm64.apk)
+[![版本](https://img.shields.io/badge/4.9.0-beta.8-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.8)
 [![授權](https://img.shields.io/badge/license-AGPL--3.0-424b5a)](LICENSE)
 
 [下載與安裝](#下載與安裝) · [介面預覽](#介面預覽) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
@@ -19,12 +19,23 @@
 
 | 平台 | 4.9 Beta 3 | 啟動方式 |
 | --- | --- | --- |
-| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.7/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
-| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.7/HSR-Auto-debug.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
+| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
+| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Android-arm64.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
 
 Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下載面板、匯入設定或安裝這兩個執行環境。
 
-[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.7) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.7/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
+[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.8) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
+
+## 程式內更新
+
+**從 Beta 8 開始**，兩端都可以直接查詢 GitHub Releases 和下載新版。舊版需要手動安裝一次。
+
+| 平台 | 步驟 |
+| --- | --- |
+| Windows | 左側「版本更新」→「檢查更新」→「下載新版」。停止任務後按「準備安裝」，完成後按「關閉並重啟」。舊程式會留在安裝目錄下的 `.hsr-backup-` 資料夾。 |
+| Android | 「設定」→「下載與更新」→「檢查更新」→「下載新版」。停止任務並關閉虛擬螢幕，按「開啟系統安裝程式」，依 Android 提示確認。 |
+
+首次從舊版升級時，請保留 `tw.hsr.dispatch.debug` 測試版。新 APK 使用固定簽章與獨立的 `tw.hsr.dispatch` 套件，首次安裝需重新授權 Shizuku，舊資料不會自動轉移。請勿同時啟動兩個版本。
 
 ## 功能一覽
 
@@ -67,7 +78,7 @@ Windows 版在 MFAAvalonia 中直接開啟總覽。左側搜尋任務，右側�
 
 ### Android
 
-1. 確認手機支援 64 位元 ARM，核對 APK 來源後依系統提示安裝。測試版套件名稱為 `tw.hsr.dispatch.debug`。
+1. 確認手機支援 64 位元 ARM，核對 APK 來源後依系統提示安裝。固定簽章的套件名稱為 `tw.hsr.dispatch`。
 2. 依 [Shizuku 使用者手冊](https://shizuku.rikka.app/zh-hant/guide/setup/) 啟動 **Shizuku 13 或更新版的 ADB 模式**，確認手機已解鎖。遊戲操作只使用 Shizuku，不需開啟無障礙服務。授權會提供 ADB 層級的能力，請只授權可信版本，可透過 Shizuku 撤銷。
 3. 先退出主螢幕上的遊戲。在調度台「設定 → 執行方式」按「要求授權」，確認授權後按「建立虛擬螢幕」。
 4. 按「在虛擬螢幕開啟遊戲」，再按「查看當前畫面」。確認快照顯示正確後，回到「總覽」試跑一項任務。
@@ -83,7 +94,7 @@ Windows 版在 MFAAvalonia 中直接開啟總覽。左側搜尋任務，右側�
 
 **更新時如何保留設定？**
 
-Windows 先停止工作並退出，備份 `userdata` 和 `mfa/config`，新版解壓至另一個目錄。Android 測試包簽章可能不同，無法覆蓋安裝時請保留原 App 和資料。
+Windows 程式內更新會保留 `userdata` 及 `mfa/config`。Android 同套件、同簽章更新會沿用 App 資料。建議更新前備份，特別是從舊測試版移轉時。
 
 **Windows 開不起來怎麼辦？**
 

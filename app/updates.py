@@ -1,4 +1,4 @@
-"""手動檢查完整包。未核准時不向外連線，下載仍由GitHub 處理。"""
+"""Manual GitHub updates and the optional MirrorChyan version check."""
 import hashlib
 import json
 import re
@@ -47,3 +47,167 @@ def check(kind, channel="beta"):
         return f"找到新版 {latest}。" + fallback
     except (OSError, ValueError, KeyError, TypeError):
         return "無法確認版本。" + fallback
+
+
+# Explicit, user-initiated updates from this repository. Never accept an installer URL from the UI.
+import os
+from pathlib import Path
+import threading
+from urllib.request import Request
+from core import Problem
+
+REPOSITORY = "RokShaz/HSR-Assistant"
+FEED = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=30"
+PACKAGES = {"desk": "HSR-Auto-Windows-x64.zip", "phone": "HSR-Auto-Android-arm64.apk"}
+
+
+def order(tag):
+    match = re.fullmatch(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-beta\.(\d{1,6}))?", tag)
+    if not match:
+        raise ValueError("tag")
+    major, minor, patch, beta = match.groups()
+    return int(major), int(minor), int(patch), beta is None, int(beta or 0)
+
+
+def choose(releases, kind, current):
+    wanted = PACKAGES[kind]
+    installed = order(current)
+    choices = []
+    for item in releases:
+        tag = item.get("tag_name")
+        if item.get("draft") or not isinstance(tag, str) or not tag.startswith("v"):
+            continue
+        try:
+            key = order(tag)
+        except ValueError:
+            continue
+        if key <= installed or installed[3] and not key[3]:
+            continue
+        assets = [a for a in item.get("assets", []) if a.get("name") == wanted]
+        if len(assets) != 1:
+            continue
+        asset = assets[0]
+        digest = asset.get("digest") or ""
+        size = asset.get("size")
+        url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{wanted}"
+        if (asset.get("browser_download_url") != url or asset.get("state") != "uploaded"
+                or not re.fullmatch("sha256:[a-f0-9]{64}", digest)
+                or not isinstance(size, int) or not 0 < size <= 1024**3):
+            raise ValueError("invalid release asset")
+        choices.append((key, dict(tag=tag, digest=digest[7:], size=size, url=url)))
+    return max(choices, key=lambda pair: pair[0])[1] if choices else None
+
+
+def fetch(url):
+    response = urlopen(Request(url, headers={"User-Agent": "HSR-Assistant-Updater"}), timeout=35)
+    from urllib.parse import urlsplit
+    dest = urlsplit(response.geturl())
+    if dest.scheme != "https" or dest.hostname not in {
+            "github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}:
+        response.close()
+        raise ValueError("unexpected host")
+    return response
+
+
+def save_package(response, target, asset, report):
+    import tempfile
+    received = 0
+    digest = hashlib.sha256()
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            while block := response.read(256 * 1024):
+                received += len(block)
+                if received > asset["size"]:
+                    raise ValueError("oversize")
+                digest.update(block)
+                stream.write(block)
+                report(received * 100 // asset["size"])
+            stream.close()
+            if received != asset["size"] or digest.hexdigest() != asset["digest"]:
+                raise ValueError("digest")
+            os.replace(temp, target)
+        finally:
+            stream.close()
+            temp.unlink(missing_ok=True)
+
+
+class Updater:
+    def __init__(self, engine):
+        self.engine = engine
+        self.phone = engine.kind == "phone"
+        self.root = Path(engine.root) if isinstance(engine.root, (str, os.PathLike)) else Path(".")
+        marker = self.root / ("release.txt" if self.phone else "app/release.txt")
+        self.current = marker.read_text("ascii").strip() if marker.is_file() else ""
+        self.target = self.root / ("update.apk" if self.phone else ".hsr-update.zip")
+        self.asset = None
+        self.lock = threading.Lock()
+        self.set("idle", "按檢查更新，從 GitHub 查詢此平台的新版本。")
+
+    def set(self, phase, message, percent=0):
+        self.state = dict(current=self.current, phase=phase, message=message, percent=percent,
+                          latest=self.asset["tag"] if self.asset else "")
+
+    def command(self, action):
+        with self.lock:
+            phase = self.state["phase"]
+            if phase in ("checking", "downloading", "installing", "restart"):
+                raise Problem("正在處理更新。")
+            if not self.current:
+                raise Problem("這個版本沒有發行資訊。")
+            if action == "check":
+                self.asset = None
+                self.set("checking", "正在查詢 GitHub…")
+            elif action == "download" and phase == "available":
+                self.set("downloading", "正在下載…")
+            elif action == "install" and phase == "ready":
+                with self.engine.lock:
+                    if self.engine.busy() or getattr(self.engine, "rung", False):
+                        raise Problem("請先停止任務或倒數。")
+                    if self.phone and self.engine._screen_status() in ("active", "lost"):
+                        raise Problem("請先儲存遊戲進度並關閉虛擬螢幕。")
+                    if not self.phone and not getattr(self.engine, "desktop_ui", False):
+                        raise Problem("請從 start.bat 開啟桌面版後再更新。")
+                    self.engine.installing = True
+                self.set("installing", "正在重新驗證安裝包…")
+            else:
+                raise Problem("請重新檢查版本。")
+            threading.Thread(target=self.run, args=(action,), daemon=True).start()
+
+    def run(self, action):
+        try:
+            if action == "check":
+                with fetch(FEED) as source:
+                    self.asset = choose(json.loads(source.read(4194304)), self.engine.kind, self.current)
+                if self.asset:
+                    size = self.asset["size"] / 1048576
+                    self.set("available", f"可更新至 {self.asset['tag']}（{size:.1f} MiB）。")
+                else:
+                    self.set("current", "目前已是最新版本。")
+            elif action == "download":
+                with fetch(self.asset["url"]) as source:
+                    save_package(source, self.target, self.asset,
+                        lambda pct: self.set("downloading", f"正在下載 {pct}%", pct))
+                self.set("ready", "SHA-256 驗證通過，可以安裝。", 100)
+            else:
+                with self.target.open("rb") as stream:
+                    if not verify_package(stream, self.asset["digest"]):
+                        raise ValueError("package changed")
+                if self.phone:
+                    message = str(self.engine.bridge.installUpdate())
+                    self.engine.installing = False
+                    self.set("ready", message, 100)
+                else:
+                    self.engine.pending_update = self.engine.prepare_upgrade(self.root, self.target, self.asset["tag"])
+                    self.set("restart", "已備妥，請關閉桌面主視窗以套用更新。", 100)
+        except Exception:
+            self.engine.installing = False
+            self.set("error", {"check":"無法從 GitHub 取得版本，請稍後重試。",
+                               "download":"下載或校驗失敗，請檢查網路與可用空間。",
+                               "install":"驗證或安裝失敗，原版本已保留。請重新檢查更新。"}[action])
+
+
+def updater(engine):
+    if "_updates" not in vars(engine):
+        vars(engine).setdefault("_updates", Updater(engine))
+    return vars(engine)["_updates"]

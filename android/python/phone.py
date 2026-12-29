@@ -40,7 +40,7 @@ class Handler(web.Pages):
         if path == "/api/game-screen":
             action = data.get("action")
             with engine.lock:
-                if engine.busy() or engine.rung:
+                if engine.busy() or engine.rung or getattr(engine, "installing", False):
                     raise Problem("請先停止目前的任務與倒數。")
                 if action == "permit":
                     bridge.permitScreen()

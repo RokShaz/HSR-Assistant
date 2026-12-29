@@ -38,6 +38,7 @@ class AndroidWebManifestTests(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         root = Path(folder.name)
         shutil.copytree(ROOT / "app/web", root / "app/web")
+        shutil.copy(ROOT / "app/release.txt", root / "app")
         (root / "data/ocr").mkdir(parents=True)
         for name in ("guide.json", "domains.json", "events.json", "ocr/det.onnx", "ocr/rec.onnx", "ocr/words.json"):
             (root / "data" / name).write_bytes(b"{}")

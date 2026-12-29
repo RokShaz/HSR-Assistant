@@ -59,7 +59,7 @@ jobs:
           & ./dotnet/dotnet.exe --list-runtimes
           if ($LASTEXITCODE) { exit 1 }
 
-  assemble-debug:
+  assemble-release:
     needs: [android-wheels, windows]
     permissions:
       contents: write
@@ -106,15 +106,15 @@ jobs:
           python -B android/prepare_sources.py
           python -B android/make_payload.py
           python -m zipfile -t android/payload/payload.zip
-      - name: 編譯 arm64 Debug APK
+      - name: 編譯 arm64 Android APK
         working-directory: android
-        run: gradle :app:assembleDebug -Pabi=arm64-v8a -Ppython="$(command -v python)" --no-daemon --stacktrace --console=plain
+        run: gradle :app:assembleRelease -PbuildNumber="$((1000 + GITHUB_RUN_NUMBER))" -PdisplayVersion="$(cat ../app/release.txt)" -Pabi=arm64-v8a -Ppython="$(command -v python)" --no-daemon --stacktrace --console=plain
       - name: 核對 APK 內容
         run: |
           python - <<'PY'
           import io
           import zipfile
-          with zipfile.ZipFile("android/app/build/outputs/apk/debug/app-debug.apk") as apk:
+          with zipfile.ZipFile("android/app/build/outputs/apk/release/app-release-unsigned.apk") as apk:
               assert apk.testzip() is None
               manifest = apk.read("AndroidManifest.xml")
               assert "rikka.shizuku.ShizukuProvider".encode("utf-16-le") in manifest
@@ -134,14 +134,30 @@ jobs:
           PY
 
       - name: 核對手機依賴與 APK 封裝契約
-        run: python -B android/check_phone_package.py --apk android/app/build/outputs/apk/debug/app-debug.apk
+        run: python -B android/check_phone_package.py --apk android/app/build/outputs/apk/release/app-release-unsigned.apk
 
-      - name: 驗證 APK 簽章與對齊並建立下載檔案
+      - name: 使用固定金鑰簽署 Android 更新包
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository_id == '1516153481'
+        env:
+          SIGNING_STORE: ${{ secrets.HSR_ANDROID_KEYSTORE }}
+          SIGNING_PASSWORD: ${{ secrets.HSR_ANDROID_PASSWORD }}
         run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "v$(cat app/release.txt)"
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/signing-XXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$SIGNING_STORE" | base64 -d > "$key"
+          unset SIGNING_STORE
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/HSR-Auto-debug.apk
-          "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose dist/HSR-Auto-debug.apk
-          "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0/zipalign" -c -P 16 -v 4 dist/HSR-Auto-debug.apk
+          tools="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias hsr --ks-pass env:SIGNING_PASSWORD --key-pass env:SIGNING_PASSWORD --v4-signing-enabled false --out dist/HSR-Auto-Android-arm64.apk android/app/build/outputs/apk/release/app-release-unsigned.apk
+          unset SIGNING_PASSWORD
+          "$tools/apksigner" verify --print-certs dist/HSR-Auto-Android-arm64.apk | grep -F 'certificate SHA-256 digest: 362beaf20f49c0d1608da8956a7954721376c7c9675bcb6d5d3f4aed2379cd83'
+          "$tools/zipalign" -c -P 16 -v 4 dist/HSR-Auto-Android-arm64.apk
+      - name: 建立整合包與校驗檔
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository_id == '1516153481'
+        run: |
           git rev-parse HEAD > dist/commit.txt
           python tools/package_windows.py
           unzip -tq dist/HSR-Auto-Windows-x64.zip

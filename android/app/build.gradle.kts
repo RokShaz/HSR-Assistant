@@ -22,8 +22,8 @@ android {
         applicationId = "tw.hsr.dispatch"
         minSdk = 30          // Android 11 以上
         targetSdk = 35
-        versionCode = 29
-        versionName = "4.9"
+        versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 30
+        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.8"
         ndk { abiFilters += phoneOnly.split(",") }
     }
     signingConfigs {
@@ -40,7 +40,7 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("own")
+            if (providers.gradleProperty("signFile").isPresent) signingConfig = signingConfigs.getByName("own")
         }
         getByName("debug") {
             isDebuggable = true
