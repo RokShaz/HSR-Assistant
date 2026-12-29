@@ -16,7 +16,7 @@ android {
         applicationId = "tw.hsr.dispatch"
         minSdk = 30          // 讀畫面用的無障礙截圖從 Android 11 開始才有
         targetSdk = 35
-        versionCode = 25
+        versionCode = 26
         versionName = "4.9"
         ndk { abiFilters += phoneOnly.split(",") }
     }

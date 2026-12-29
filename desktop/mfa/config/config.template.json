@@ -1,4 +1,5 @@
 {
+  "UI.HasCompletedFirstUseTutorial": true,
   "CurrentLanguage": "zh-Hant",
   "EnableCheckVersion": false,
   "EnableAutoUpdateResource": false,

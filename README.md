@@ -6,9 +6,9 @@
 
 用畫面辨識安排《崩壞：星穹鐵道》的日常、體力與領獎任務。
 
-[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.3/HSR-Auto-Windows-x64.zip)
-[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.3/HSR-Auto-debug.apk)
-[![版本](https://img.shields.io/badge/4.9.0-beta.3-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.3)
+[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-Windows-x64.zip)
+[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-debug.apk)
+[![版本](https://img.shields.io/badge/4.9.0-beta.4-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.4)
 [![授權](https://img.shields.io/badge/license-AGPL--3.0-424b5a)](LICENSE)
 
 [下載與安裝](#下載與安裝) · [介面預覽](#介面預覽) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
@@ -19,19 +19,19 @@
 
 | 平台 | 4.9 Beta 3 | 啟動方式 |
 | --- | --- | --- |
-| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.3/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
-| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.3/HSR-Auto-debug.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
+| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
+| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-debug.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
 
 Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下載面板、匯入設定或安裝這兩個執行環境。
 
-[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.3) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.3/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
+[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.4) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
 
 ## 功能一覽
 
 | 想做的事 | 操作方式 |
 | --- | --- |
-| 先跑一項 | 選「執行每日實訓」、「清體力」或「領取獎勵」 |
-| 安排日常 | 套用日常組合，再核對每日實訓、歷戰餘響和體力項目 |
+| 先跑一項 | 在「單項執行」選每日實訓或清體力 |
+| 安排日常 | 在「任務」核對每日實訓、歷戰餘響和體力項目 |
 | 調整隊伍與養成 | 從詳細控制台讀取角色、檢查配隊及養成建議 |
 | 定時執行 | 在設定中安排每日時間，執行時保持裝置與調度台可用 |
 | 查看進度或接管 | 開啟執行紀錄，遇到需要判斷的選項時停止並手動處理 |
@@ -40,21 +40,21 @@ Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下
 
 ## 介面預覽
 
-![Windows 繁體中文主畫面，左側勾選設定與執行紀錄，右上方是開始任務](docs/windows.jpg)
+![星鐵調度台 Windows 總覽，顯示任務、助手狀態、排程與最近執行結果](docs/windows.jpg)
 
-Windows 啟動後直接進入 MFAAvalonia。左側選擇指令，中間查看說明，右上角按「開始任務」。畫面中的「未連接」是執行指令前的初始狀態，無需自行選擇遊戲視窗。
+Windows 版在 MFAAvalonia 中直接開啟總覽。左側搜尋任務，右側查看最近執行結果。畫面示範初次使用時尚未安裝助手的狀態。設定完成後，「設定助手」會變成「開始執行」。
 
 ## 第一次使用
 
 ### Windows
 
-1. 把 ZIP 解壓到可寫入的固定資料夾，保留完整目錄結構。雙擊 `start.bat`，不要從壓縮檔內直接執行。
-2. 只勾選「設定與執行紀錄」，按「開始任務」。瀏覽器會開啟本機詳細控制台，可查看環境、隊伍與排程。
-3. 若要執行需要[三月七小助手](https://github.com/moesnow/March7thAssistant)的任務，請先完成助手設定。建議使用簡體中文遊戲介面、1920×1080 視窗及預設按鍵。
-4. 回到主介面，取消上一項勾選，每次只勾一項。「套用」會保存勾選組合，「執行」才會開始工作。請在詳細控制台確認進度。
+1. 完整解壓 ZIP 到可寫入的資料夾，雙擊最外層的 `start.bat`。
+2. 按「設定助手」，依本機網頁提示完成[三月七小助手](https://github.com/moesnow/March7thAssistant)設定並確認遊戲路徑。建議使用簡體中文遊戲介面、1920×1080 視窗及預設按鍵。
+3. 先用「單項執行」測試每日實訓。按 Ctrl + K 搜尋任務，在「任務」頁加入或移除項目，變更會自動儲存。
+4. 核對總覽清單後按「開始執行」。需要定時開跑時，在「每日排程」輸入 24 小時制時間，並保持程式開啟。修改任務前請先停用排程。
 
 > [!IMPORTANT]
-> **要停止已送出的工作**，請只勾選「停止目前任務」並按「開始任務」，或直接按詳細控制台的「停止」。MFA 的佇列停止鍵只會取消尚未送出的指令。關閉程式前請確認遊戲助手已停止。
+> 執行中按「停止執行」可直接通知調度服務。請在「執行紀錄」確認停止後再關閉程式。使用進階「MFA 工作台」時，其佇列停止鍵只會取消尚未送出的指令，可按右下角「返回總覽」處理已送出的工作。
 
 ### Android
 
@@ -84,7 +84,7 @@ Windows 先停止工作並退出，備份 `userdata` 和 `mfa/config`，新版�
 
 遇到付款、條款或資源消耗提示請親自確認。[提交問題](https://github.com/RokShaz/HSR-Assistant/issues/new)時請附平台、版本、重現步驟和預期結果。請移除 UID、帳號、金鑰及私人畫面，避免公開完整紀錄。
 
-使用 Python 3.13，在安裝 NumPy、Pillow 的環境執行 `python -B -m unittest discover -s tests`。修改共用介面後執行 `python tools/web/build.py`。Windows 整合包由 `python tools/package_windows.py` 建立。
+使用 Python 3.13，在安裝 NumPy、Pillow 的環境執行 `python -B -m unittest discover -s tests`。修改共用介面後執行 `python tools/web/build.py`。建置 Windows 整合包另需 .NET SDK 8 或更新版本，由 `python tools/package_windows.py` 建立。
 
 [建置流程](.github/workflows/build.yml) · [MFA 主介面](desktop/mfa/README.md) · [更新服務](docs/updates.md) · [AGPL-3.0](LICENSE) · [第三方授權](licenses/)
 
