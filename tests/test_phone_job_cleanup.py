@@ -100,7 +100,7 @@ class PhoneJobCleanupTests(unittest.TestCase):
         self.app._hands = Mock(side_effect=AssertionError("不應啟動觸控"))
         job = self.run_job()
         self.assertEqual(job.state, "failed")
-        self.assertIn("無障礙", job.error)
+        self.assertIn("Shizuku", job.error)
         self.assertEqual(job.steps[0]["state"], "failed")
         self.app._do_single.assert_not_called()
         self.app._hands.assert_not_called()

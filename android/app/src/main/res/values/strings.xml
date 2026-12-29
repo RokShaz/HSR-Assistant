@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">星鐵調度台</string>
-    <string name="hands_short">看遊戲畫面、代替你點按</string>
-    <string name="hands_about">打開後，星鐵調度台才能看到遊戲畫面，並代替你點按和滑動。只有你按下開始、而且《崩壞：星穹鐵道》在最前面時才會動作。畫面只在手機上分析；只有你自己填了 AI 金鑰並打開「卡住時先問 AI」，遇到解謎時才會把當下的畫面傳給那家 AI 服務。</string>
 </resources>

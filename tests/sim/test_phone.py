@@ -49,7 +49,7 @@ def test_door(app):
     share = lambda **more: ask(url, '/api/share', {'name': name, 'revision': info['revision'], **more}, cookie)[0]
     assert share(mode='full') == 409 and share(mode='summary') == 409 and share(mode='full', confirmed=True, name='../secret.txt') == 409 and share(mode='full', confirmed=True) == 200 and b.shared.endswith('reports/'+name)
     b.ready = lambda: False; assert json.loads(ask(url, '/api/state', cookie=cookie)[2])['env'] == {'code': 'hands', 'waiting': True}
-    e.start('power'); assert finish(e, b, clk).state == 'failed' and '無障礙' in e.job.error
+    e.start('power'); assert finish(e, b, clk).state == 'failed' and 'Shizuku' in e.job.error
 
 
 def test_everything(app):

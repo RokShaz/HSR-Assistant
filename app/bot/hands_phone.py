@@ -1,4 +1,4 @@
-"""手機版的手：透過 App 的無障礙服務點按、滑動、推搖桿。"""
+"""手機版的手：透過 Shizuku 虛擬螢幕點按、滑動、推搖桿。"""
 import math
 
 import numpy as np
@@ -36,9 +36,9 @@ class PhoneHands:
 
     def front(self):
         if not self.bridge.ready():
-            self._discard("無障礙功能尚未連上，請確認「星鐵調度台」的設定")
+            self._discard("Shizuku尚未連上，請確認「星鐵調度台」的設定")
         elif not self.package or self.bridge.foreground() != self.package:
-            self._discard("遊戲不在最前面，切回遊戲就會繼續")
+            self._discard("無法確認虛擬螢幕上的遊戲，已暫停操作")
         else:
             return True
         return False
@@ -49,7 +49,7 @@ class PhoneHands:
         return any(word in name for word in ("chrome", "browser", "firefox", "emmx", "opera", "customtab"))
 
     def launch(self):
-        # 按下停止之後、無障礙服務斷線時都不要再把遊戲叫到前面。
+        # 按下停止之後、Shizuku斷線時都不要再把遊戲叫到前面。
         return bool(self.package and not self.stopped() and self.bridge.ready() and self.bridge.launch(self.package))
 
     def grab(self):
@@ -233,17 +233,17 @@ class PhoneHands:
         raw = bytes(raw)
         return int.from_bytes(raw[:4], "big"), int.from_bytes(raw[4:8], "big"), raw[8:]
 
-    # ---- 浮在遊戲上的小牌子 ----
+    # ---- 調度台狀態 ----
 
     def say(self, text):
         self.bridge.show(text, False)
 
     def ask(self, text):
-        """請玩家幫忙時，牌子上多一顆「繼續」。text 是空的代表不用等了。"""
+        """請玩家幫忙時，調度台上多一顆「繼續」。text 是空的代表不用等了。"""
         self.bridge.show(text or "接著跑", bool(text))
 
     def stopped(self):
-        # 浮窗按鈕只會回報一次。即使先在重試前讀到，工作迴圈仍要收到停止訊號。
+        # 停止訊號只會回報一次。即使先在重試前讀到，工作迴圈仍要收到停止訊號。
         if not self._stop and (self.cancelled() or self.bridge.takeStop()):
             self._stop = True
             self._discard("已停止")
@@ -252,12 +252,10 @@ class PhoneHands:
         return self._stop
 
     def resumed(self):
-        return self.bridge.takeResume()
+        return getattr(self.bridge, "takeResume", lambda: False)()
 
     def finish(self):
         self._size = self._frame = None
         self._stop = False
         self.release()
         self.bridge.hide()
-        if self.front():
-            self.bridge.home()

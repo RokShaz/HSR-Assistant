@@ -10,7 +10,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Debug
 import android.os.PowerManager
-import android.provider.Settings
+import android.graphics.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +19,7 @@ import java.nio.ByteBuffer
 /** 給 Python 用的窗口。 */
 class Bridge(private val context: Context) {
 
-    private val hands get() = HandsService.current
+    @Volatile private var interrupted = false
 
     private val localProvider by lazy {
         val name = "tw.hsr.dispatch.visionx86"
@@ -46,22 +46,20 @@ class Bridge(private val context: Context) {
         context.contentResolver.call(uri, "cancel", null, null)
     }
 
-    fun ready() = hands != null && (!GameScreen.selected || GameScreen.active)
+    fun ready() = GameScreen.active
     fun screenStatus() = GameScreen.status()
     fun permitScreen() = GameScreen.permit()
-    fun openScreen(name: String) = hands != null && installed(name) && !locked() && GameScreen.open(context, name)
+    fun openScreen(name: String) = installed(name) && !locked() && GameScreen.open(context, name)
     fun closeScreen(): Boolean {
-        if (!HandsService.idle()) return false
         GameScreen.close()
         return true
     }
-    fun gameVisible() = hands?.let { GameScreen.foreground(it).isNotEmpty() && GameScreen.hasFrame() } ?: false
+    fun gameVisible() = GameScreen.foreground().isNotEmpty() && GameScreen.hasFrame()
     fun previewScreen(): ByteArray? {
-        val service = hands ?: return null
-        if (GameScreen.foreground(service).isEmpty()) return null
+        if (GameScreen.foreground().isEmpty()) return null
         val image = GameScreen.frame() ?: return null
         return try {
-            if (GameScreen.foreground(service).isEmpty()) return null
+            if (GameScreen.foreground().isEmpty()) return null
             java.io.ByteArrayOutputStream().use {
                 image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, it)
                 it.toByteArray()
@@ -69,82 +67,50 @@ class Bridge(private val context: Context) {
         } finally { image.recycle() }
     }
 
-    /** Query the launch policy only. Never mirror, capture or launch anything. */
-    @Synchronized
-    fun checkDisplay(name: String): String {
-        val intent = context.packageManager.getLaunchIntentForPackage(name) ?: return "missing"
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (!context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS))
-            return "unsupported"
-        val dm = context.getSystemService(android.hardware.display.DisplayManager::class.java) ?: return "unknown"
-        val am = context.getSystemService(ActivityManager::class.java) ?: return "unknown"
-        return try {
-            val screen = dm.createVirtualDisplay("HSR display check", 1280, 720, 240, null,
-                android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
-                ?: return "unknown"
-            try {
-                if (am.isActivityStartAllowedOnDisplay(context, screen.display.displayId, intent))
-                    "allowed" else "denied"
-            } finally {
-                screen.release()
-            }
-        } catch (_: SecurityException) {
-            "denied"
-        } catch (_: RuntimeException) {
-            "unknown"
-        }
-    }
-
-    /** 無障礙功能在系統設定裡有沒有打開；打開了但還沒連上時 ready 會是 false。 */
-    fun enabled(): Boolean {
-        val list = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
-        return list.contains(context.packageName + "/")
-    }
-
     fun installed(name: String) = context.packageManager.getLaunchIntentForPackage(name) != null
+    fun launch(name: String) = GameScreen.launch(name)
+    fun foreground() = GameScreen.foreground()
+    fun beginInput(): Boolean {
+        interrupted = false
+        return gameVisible() && GameScreen.begin()
+    }
+    fun cancelInput() = GameScreen.cancel()
 
-    fun launch(name: String): Boolean {
-        if (GameScreen.selected) return GameScreen.launch(name)
-        val intent = context.packageManager.getLaunchIntentForPackage(name) ?: return false
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        (hands ?: context).startActivity(intent)
-        return true
+    class Frame(val width: Int, val height: Int, val realWidth: Int, val realHeight: Int, val pixels: ByteArray)
+    @Synchronized fun grab(height: Int): Frame? {
+        if (height !in 1..2160 || !gameVisible()) return null
+        val full = GameScreen.frame() ?: return null
+        try {
+            val width = full.width * height / full.height
+            val page = Bitmap.createScaledBitmap(full, width, height, true)
+            try {
+                val bytes = ByteBuffer.allocate(width * height * 4)
+                page.copyPixelsToBuffer(bytes)
+                if (!gameVisible()) return null
+                return Frame(width, height, full.width, full.height, bytes.array())
+            } finally { if (page !== full) page.recycle() }
+        } finally { full.recycle() }
     }
 
-    fun home() { if (!GameScreen.selected) context.startActivity(
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    ) }
-
-    fun foreground() = hands?.foreground() ?: ""
-    fun grab(height: Int) = hands?.grab(height)
-    fun touch(points: FloatArray, time: Int, hold: Int) = hands?.touch(points, time, hold) ?: false
-
-    /** 玩家自己的手指幾毫秒前碰過螢幕；沒有就是 -1。 */
-    fun personAgo(): Long = if (GameScreen.selected) -1L else hands?.personAgo() ?: -1L
-    fun stick(cx: Float, cy: Float, x: Float, y: Float) { hands?.stick(cx, cy, x, y) }
-    fun letGo() { hands?.letGo() }
-    fun show(text: String, waiting: Boolean) { hands?.show(text, waiting) }
-    fun hide() { hands?.hide() }
-    fun signBox() = if (GameScreen.selected) null else hands?.signBox()
-    fun failure() = hands?.failure ?: "無障礙功能沒有打開"
-
-    fun takeStop(): Boolean {
-        val pressed = (GameScreen.selected && !GameScreen.active) || (hands?.stopPressed ?: false)
-        hands?.stopPressed = false
-        return pressed
+    fun touch(points: FloatArray, time: Int, hold: Int) = GameScreen.touch(points, time, hold)
+    fun stick(cx: Float, cy: Float, x: Float, y: Float) {
+        if (!GameScreen.steer(floatArrayOf(cx, cy, x, y))) interrupted = true
     }
-
-    fun takeResume(): Boolean {
-        val pressed = hands?.resumePressed ?: false
-        hands?.resumePressed = false
-        return pressed
-    }
-
+    fun letGo() { GameScreen.steer(floatArrayOf()) }
     fun takeInterrupted(): Boolean {
-        val value = hands?.interrupted ?: false
-        hands?.interrupted = false
+        val value = interrupted
+        interrupted = false
         return value
     }
+    fun failure() = "無法確認 Shizuku 虛擬螢幕上的遊戲畫面"
+    fun takeStop() = !GameScreen.active
+    // The dashboard is on a separate display. It never covers the game.
+    fun signBox(): IntArray? = null
+    fun personAgo() = -1L
+    @Volatile private var message = ""
+    fun notice() = message
+    fun show(text: String, waiting: Boolean) { message = if (waiting) "等待確認 · $text" else text }
+    fun hide() { message = "" }
 
     /** 每天幾點叫醒（HH:MM），空的是取消。 */
     fun alarm(clock: String) = Alarm.set(context, clock)
@@ -154,7 +120,7 @@ class Bridge(private val context: Context) {
         !context.getSystemService(PowerManager::class.java).isInteractive
 
     /** 把螢幕叫醒；沒有設密碼的話順便解開。 */
-    fun wake() = (hands ?: context).startActivity(Intent(context, WakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun wake() = context.startActivity(Intent(context, WakeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     private val stay by lazy { context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "hsr:wait").apply { setReferenceCounted(false) } }
 
@@ -167,14 +133,6 @@ class Bridge(private val context: Context) {
         true
     } catch (error: RuntimeException) {
         false
-    }
-
-    fun openSettings(which: String) {
-        val intent = when (which) {
-            "hands" -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
-        }
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** 打開系統的分享選單，把紀錄檔傳出去。要不要傳、傳給誰都由玩家選。 */

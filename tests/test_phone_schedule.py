@@ -47,7 +47,7 @@ class PhoneScheduleTests(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.bridge, self.started = Bridge(), []
         self.engine = PhoneEngine(self.root, self.bridge, reader=object())
-        start = mock.patch.object(self.engine, "start", self.started.append)
+        start = mock.patch.object(self.engine, "start", lambda task, **kw: self.started.append(task))
         start.start()
         self.addCleanup(start.stop)
 
@@ -168,13 +168,13 @@ class PhoneScheduleTests(unittest.TestCase):
         self.assertIn("沒有解鎖", self.engine.log[-1])
         self.assertEqual(self.bridge.kept[-1], 0)
 
-    def test_says_why_when_accessibility_is_off(self):
+    def test_says_why_when_shizuku_is_off(self):
         self.engine.update({"schedule": "04:30"})
         self.bridge.on = False
         self.engine.due()
         self.settle()
         self.assertEqual(self.started, [])
-        self.assertIn("無障礙", self.engine.log[-1])
+        self.assertIn("Shizuku", self.engine.log[-1])
 
 
 class AndroidAlarmTests(unittest.TestCase):
@@ -188,7 +188,7 @@ class AndroidAlarmTests(unittest.TestCase):
         self.assertIn("android.permission.USE_EXACT_ALARM", manifest)
         self.assertNotIn("RECEIVE_BOOT_COMPLETED", manifest)
         code = folder / "java/tw/hsr/dispatch"
-        self.assertRegex((code / "HandsService.kt").read_text(encoding="utf-8"), r"current = this\s+Alarm\.back\(this\)")
+        self.assertIn("Alarm.back(applicationContext)", (code / "MainActivity.kt").read_text(encoding="utf-8"))
         alarm = (code / "Alarm.kt").read_text(encoding="utf-8")
         self.assertIn('callAttr("due")', alarm)
         self.assertNotIn("goAsync()", alarm)                      # App 載入比較久時，系統會因為廣播逾時把它關掉

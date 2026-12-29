@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetTextI18n")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        Alarm.back(applicationContext)
         hint = TextView(this).apply {
             text = "正在準備…第一次打開要多等一下"
             textSize = 16f

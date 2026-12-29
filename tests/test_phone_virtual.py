@@ -64,11 +64,28 @@ class VirtualDisplayTests(unittest.TestCase):
                     self.action(key)
         self.bridge.closeScreen.assert_not_called()
 
-    def test_probe_never_launches(self):
-        for installed, answer in [(False, "missing"), (True, "denied"), (True, "allowed")]:
-            self.bridge.installed.return_value = installed
-            self.bridge.checkDisplay.return_value = answer
-            phone.Handler.extra(self.request, Mock(path="/api/display-check"))
-            self.request.json.assert_called_with({"result": answer})
+    def test_no_primary_fallback(self):
+        for state in ("permission", "offline", "ready", "lost", "old", "adb"):
+            self.bridge.screenStatus.return_value = state
+            with self.assertRaises(Problem):
+                self.engine.start("all")
         self.bridge.launch.assert_not_called()
-        self.bridge.permitScreen.assert_not_called()
+
+    def test_stop_interrupts_current_gesture(self):
+        self.bridge.screenStatus.return_value = "active"
+        with patch("core.threading.Thread"):
+            job = self.engine.start("all")
+        job.virtual = True
+        self.engine.control("stop")
+        self.bridge.cancelInput.assert_called_once()
+        self.assertTrue(job.stopping)
+
+    def test_schedule_only_after_game_is_visible(self):
+        self.bridge.screenStatus.return_value = "active"
+        self.bridge.gameVisible.return_value = True
+        self.engine.update({"schedule": "12:00"})
+        self.bridge.alarm.assert_called_with("12:00")
+        self.engine.rung = True
+        turn = self.engine.turn
+        self.engine.control("stop")
+        self.assertNotEqual(turn, self.engine.turn)

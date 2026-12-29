@@ -116,6 +116,10 @@ jobs:
           import zipfile
           with zipfile.ZipFile("android/app/build/outputs/apk/debug/app-debug.apk") as apk:
               assert apk.testzip() is None
+              manifest = apk.read("AndroidManifest.xml")
+              assert "rikka.shizuku.ShizukuProvider".encode("utf-16-le") in manifest
+              for removed in ("BIND_ACCESSIBILITY_SERVICE", "HandsService", "android.accessibilityservice"):
+                  assert removed.encode("utf-16-le") not in manifest and removed.encode() not in manifest
               assert "lib/arm64-v8a/libc++_shared.so" in apk.namelist()
               with zipfile.ZipFile(io.BytesIO(apk.read("assets/payload.zip"))) as payload:
                   assert payload.testzip() is None

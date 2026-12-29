@@ -7,7 +7,6 @@ import android.media.Image
 import android.media.ImageReader
 import android.os.*
 import android.view.Display
-import android.view.accessibility.AccessibilityWindowInfo
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -19,6 +18,7 @@ object GameScreen {
     @Volatile private var game = ""
     @Volatile private var connection: ServiceConnection? = null
     private var args: Shizuku.UserServiceArgs? = null
+    private val owner = Binder()
     private val lock = Any()
     private var reader: ImageReader? = null
     private var latest: Image? = null
@@ -43,7 +43,7 @@ object GameScreen {
     }
 
     @Synchronized fun open(context: Context, name: String): Boolean {
-        if (status() != "ready" || !HandsService.idle()) return false
+        if (status() != "ready") return false
         val bound = CountDownLatch(1)
         val link = object : ServiceConnection {
             override fun onServiceConnected(c: ComponentName, b: IBinder) {
@@ -57,7 +57,7 @@ object GameScreen {
             }
         }
         val config = Shizuku.UserServiceArgs(ComponentName(context, GameScreenService::class.java))
-            .daemon(false).processNameSuffix("game_screen").version(28)
+            .daemon(false).processNameSuffix("game_screen").version(29)
         args = config
         connection = link
         var success = false
@@ -75,7 +75,7 @@ object GameScreen {
                     }
                 }
             }, worker)
-            val created = session.open(source.surface, name)
+            val created = session.open(source.surface, name, owner)
             if (created <= 0) return false
             game = name
             id = created
@@ -87,16 +87,14 @@ object GameScreen {
 
     fun launch(name: String) = active && name == game && runCatching { service?.launch() == true }.getOrDefault(false)
 
-    fun foreground(hands: HandsService): String {
-        if (!active) return ""
-        return try {
-            val windows = hands.windowsOnAllDisplays.get(id) ?: return ""
-            val top = windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
-                .maxByOrNull { it.layer } ?: return ""
-            if (top.type == AccessibilityWindowInfo.TYPE_APPLICATION && top.root?.packageName?.toString() == game)
-                game else ""
-        } catch (_: Exception) { "" }
-    }
+    private inline fun request(block: (IGameScreen) -> Boolean): Boolean =
+        runCatching { active && service?.let(block) == true }.getOrDefault(false)
+
+    fun foreground() = if (request { it.visible() }) game else ""
+    fun begin() = request { it.begin() }
+    fun touch(points: FloatArray, time: Int, hold: Int) = request { it.touch(points, time, hold) }
+    fun steer(points: FloatArray) = request { it.steer(points) }
+    fun cancel() { runCatching { service?.cancel() } }
 
     fun hasFrame() = synchronized(lock) { latest != null && active }
 

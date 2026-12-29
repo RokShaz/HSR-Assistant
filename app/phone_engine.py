@@ -111,14 +111,15 @@ class PhoneEngine(Base):
     def _screen_status(self):
         bridge = getattr(self, "bridge", None)
         query = getattr(bridge, "screenStatus", None)
-        return str(query()) if query else ""
+        value = query() if query else ""
+        return value if isinstance(value, str) else ""
 
     def inspect(self):
         if self.environment.get("code") == "broken":
             return
         bridge = self.bridge
         if not bridge.ready():
-            self.environment = {"code": "hands", "waiting": bool(bridge.enabled())}
+            self.environment = {"code": "hands"}
         elif not any(bridge.installed(name) for name in self._games()):
             self.environment = {"code": "nogame"}
         else:
@@ -127,6 +128,10 @@ class PhoneEngine(Base):
         status = self._screen_status()
         if status:
             self.environment["screen"] = status
+            if status == "active" and not self.busy() and not bridge.gameVisible():
+                self.environment["code"] = "hands"
+            self.environment["notice"] = str(bridge.notice())
+            self.environment["countdown"] = self.rung
 
     @staticmethod
     def _games():
@@ -302,6 +307,8 @@ class PhoneEngine(Base):
         if job.stopping:
             return
         job.stopping = True
+        if getattr(job, "virtual", False):
+            self.bridge.cancelInput()
         if job.task in ("plan", "guide"):
             return
         with self._marker_lock:
@@ -361,7 +368,7 @@ class PhoneEngine(Base):
             threading.Thread(target=self._wait_and_go_on, daemon=True).start()
 
     def _wait_and_go_on(self):
-        """等無障礙功能連上、遊戲也還在最前面，就自己接著跑；玩家已經切到別的地方的話不要搶回來。"""
+        """等 Shizuku 連上、遊戲也還在最前面，就自己接著跑；玩家已經切到別的地方的話不要搶回來。"""
         end = time.time() + 60
         while time.time() < end and self.going and not self.busy():
             self.inspect()
@@ -387,7 +394,9 @@ class PhoneEngine(Base):
             screen = self._screen_status()
             if screen == "lost" or (again and again.get("virtual") and screen != "active"):
                 raise Problem("虛擬螢幕已中斷，請先到設定重新建立。")
-            if screen == "active" and task not in ("plan", "guide") and not self.bridge.gameVisible():
+            if getattr(self, "rung", False) and not options.pop("scheduled", False):
+                raise Problem("請先取消排程倒數。")
+            if screen and task not in ("plan", "guide") and (screen != "active" or not self.bridge.gameVisible()):
                 raise Problem("請先到設定啟動虛擬螢幕上的遊戲，確認畫面後再試。")
             job = super().start(task, again, virtual_screen=screen == "active", **options)
         if not again:
@@ -411,10 +420,17 @@ class PhoneEngine(Base):
             if self.environment["code"] != "ok":
                 job.steps[0]["state"] = "failed"
                 raise Problem(self._blocked())
+            if getattr(job, "virtual", False):
+                if job.stopping or not self.bridge.beginInput():
+                    raise Problem("無法確認 Shizuku 遊戲視窗，已取消操作。")
+                if job.stopping:
+                    return
             self._watched(job, work, **options)
             completed = True
         finally:
             try:
+                if getattr(job, "virtual", False):
+                    self.bridge.cancelInput()
                 self._finish_game(job)
             except Exception as error:
                 if completed:
@@ -453,7 +469,7 @@ class PhoneEngine(Base):
                 self._report(job, "已停止" if job.stopping else "沒有卡住，這是這次的畫面和過程")
 
     def _blocked(self):
-        return {"hands": "還沒打開無障礙功能，手機版要靠它看畫面和點按", "nogame": "這支手機上找不到星穹鐵道"}.get(
+        return {"hands": "請連接 Shizuku，建立虛擬螢幕並在其中開啟遊戲", "nogame": "這支手機上找不到星穹鐵道"}.get(
             self.environment["code"], self.environment.get("text", "現在還不能開始"))
 
     def _read(self, job, pilot, index):
@@ -779,8 +795,9 @@ class PhoneEngine(Base):
 
     def update(self, changes):
         with self.lock:
-            if changes.get("schedule") and self._screen_status() in ("active", "lost"):
-                raise Problem("請先關閉虛擬螢幕。")
+            if changes.get("schedule") and self._screen_status() and (
+                    self._screen_status() != "active" or not self.bridge.gameVisible()):
+                raise Problem("請先確認 Shizuku 虛擬螢幕已顯示遊戲。")
             before = self.settings["schedule"]
             super().update(changes)
             changed = self.settings["schedule"] != before
@@ -819,11 +836,7 @@ class PhoneEngine(Base):
 
         try:
             bridge.awake(UNLOCK + COUNTDOWN + 60)
-            for _ in range(30):                           # App 剛被鬧鐘叫起來的話，無障礙功能要等一下才連上
-                self.inspect()
-                if void() or self.environment["code"] != "hands" or not bridge.enabled():
-                    break
-                time.sleep(1)
+            self.inspect()
             if self.environment["code"] != "ok":
                 self.say("到了定時開跑的時間，但是" + self._blocked())
                 return
@@ -853,7 +866,7 @@ class PhoneEngine(Base):
                 why = "定時開跑的設定改了，這一次不跑" if void() else "手機又鎖上了，今天先不跑" if bridge.locked() \
                     else "到了定時開跑的時間，但是" + self._blocked() if self.environment["code"] != "ok" else ""
                 if not why:
-                    self.start("all")
+                    self.start("all", scheduled=True)
             if why:
                 self.say(why)
                 bridge.hide()
@@ -864,16 +877,20 @@ class PhoneEngine(Base):
             bridge.awake(0)
 
     def control(self, action):
-        job = self.job
-        if not self.busy():
-            raise Problem("現在沒有在跑")
+        with self.lock:
+            job = self.job
+            if action == "stop" and self.rung and not self.busy():
+                self.turn += 1
+                return
+            if not self.busy():
+                raise Problem("現在沒有在跑")
         if action == "stop":
             self._request_stop(job)
             job.note = "正在停止…"
         elif action == "resume" and job.waiting and self.run:
             self.run.resume = True
         else:
-            raise Problem("手機版沒有暫停；切到別的 App 就會先停下來等，切回遊戲再繼續")
+            raise Problem("請使用總覽的停止或繼續按鈕")
 
 
 P_KIND = {"拟造花萼（金）": "擬造花萼（金）", "拟造花萼（赤）": "擬造花萼（赤）", "凝滞虚影": "凝滯虛影", "侵蚀隧洞": "侵蝕隧洞",

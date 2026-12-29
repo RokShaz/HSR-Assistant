@@ -262,7 +262,7 @@ dialog code{display:block;overflow-wrap:anywhere;font-size:.875rem;color:var(--s
 .queue-list span:after{content:"已選取";margin-left:auto;border-radius:1rem;font-size:.72rem;padding:.15rem .55rem;background:var(--tint);color:var(--line)}
 .more{border:none;margin-top:.6rem}
 #single-panel{scroll-margin-top:1rem}
-#probe-result{font-size:.9rem;margin-top:.55rem;overflow-wrap:anywhere}
+#screen-preview{font-size:.9rem;margin-top:.55rem;overflow-wrap:anywhere}
 @media(max-width:59.99rem){
 .tabs{gap:.25rem;padding:.5rem .55rem max(.5rem,env(safe-area-inset-bottom));box-shadow:0 -3px 18px #25295009}
 .tabs button{font:600 .82rem var(--text);display:grid;place-content:center;gap:.25rem}
@@ -346,7 +346,7 @@ let timer;
 async function loop() {
   clearTimeout(timer);
   await refresh();
-  timer = setTimeout(loop, document.hidden ? 15000 : busy() ? 1500 : 4000);
+  timer = setTimeout(loop, document.hidden ? 15000 : (busy() || S?.env.countdown) ? 1000 : 4000);
 }
 const busy = () => S && S.job && S.job.state === "running";
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
@@ -416,18 +416,17 @@ function screenPanel(){
     adb:"僅支援 ADB 模式，請改用無線偵錯啟動 Shizuku。",
     old:"需要 Shizuku 13 或以上版本。",
     permission:"服務已連線。授權後，本 App 可使用 ADB 層級的權限來建立螢幕與啟動遊戲。只授權你信任的版本。",
-    ready:"已授權。請先停用每日排程，確認遊戲已退出，並開啟無障礙服務。",
+    ready:"Shizuku 已授權。請先退出主螢幕的遊戲，再建立虛擬螢幕。",
     active:"已建立 1280 × 720 虛擬螢幕。請啟動遊戲，再檢視畫面確認遊戲位置。無法辨識時請關閉此模式。",
     lost:"連線已中斷，已禁止送出新手勢。請先關閉虛擬螢幕。"
   };
   const action=(key,label)=>'<button class="btn" data-act="screen" data-v="'+key+'" '+(busy()?'disabled':'')+'>'+label+'</button>';
-  return '<p>'+ (live?"虛擬螢幕 · 實驗中":closed?"虛擬螢幕 · 連線中斷":"前景執行 · 切換 App 會暫停操作")+'</p>'+
+  return '<p>'+ (live?"虛擬螢幕 · 實驗中":closed?"虛擬螢幕 · 連線中斷":"僅使用 Shizuku · ADB 模式")+'</p>'+
     '<h3 style="margin:.9rem 0 .25rem">Shizuku 虛擬螢幕</h3><p>'+esc(labels[state]||labels.offline)+'</p>'+
     '<div class="row" style="margin:.7rem 0">'+(state==="permission"?action("permit","要求授權"):state==="ready"?action("open","建立虛擬螢幕"):live?action("launch","在虛擬螢幕開啟遊戲")+'<button class="btn" data-act="preview-game">查看當前畫面</button>':"")+
     (closed||live?action("close","關閉虛擬螢幕"):"")+'</div>'+
-    '<p class="tip">僅限手動使用。部分系統或遊戲會拒絕第二螢幕。關閉時遊戲可能結束，請先儲存進度。無法操作時請回總覽停止。</p>'+
-    '<div id="screen-preview" role="status"></div>'+
-    (!closed&&!live?'<details data-k="probe"><summary>一般 App 權限檢查</summary><button class="btn" data-act="probe-display" '+(busy()?'disabled':'')+'>檢查虛擬螢幕相容性</button><p id="probe-result" role="status">'+esc(displayResult)+'</p></details>':"");
+    '<p class="tip">部分系統或遊戲會拒絕第二螢幕。關閉時遊戲可能結束，請先儲存進度。無法操作時請回總覽停止。</p>'+
+    '<div id="screen-preview" role="status"></div>';
 }
 async function previewGame(){
   const box=$("#screen-preview");
@@ -458,32 +457,11 @@ function dashboard(v){
   const metric = (title,value,tint,amount) => '<article><small>'+title+'</small><b>'+esc(offline?"離線":value)+'</b><i style="--accent:'+tint+';--value:'+(offline?0:Math.round(100*amount))+'%"></i></article>';
   put("stats",metric("已選任務",selected+" / "+modes.length,"#e56097",selected/modes.length)
     +metric("完成步驟",done+" / "+steps.length,"#638ad8",done/Math.max(1,steps.length))
-    +metric(onPhone()?"執行方式":"三月七助手",onPhone()?(virtual()?"虛擬螢幕":S.env.screen==="lost"?"已中斷":"前景執行"):ready?"已就緒":"待確認","#9479cf",ready?1:0)
+    +metric(onPhone()?"執行方式":"三月七助手",onPhone()?(virtual()?"虛擬螢幕":S.env.screen==="lost"?"已中斷":"Shizuku"):ready?"已就緒":"待確認","#9479cf",ready?1:0)
     +metric("每日排程",S.settings.schedule||"未啟用","#25a886",S.settings.schedule?1:0));
   put("quick",'<button class="btn" data-act="jump-single">單項執行</button>'+(onPhone()?'<button class="btn" data-act="history">執行紀錄</button>':'<button class="btn" data-go="setup">詳細設定</button>'));
   $("#quick").hidden = offline || !!busy();
 }
-let displayResult = "只檢查系統是否允許在私人虛擬螢幕啟動遊戲，不會啟動遊戲或錄製畫面。";
-async function probeDisplay(button){
-  button.disabled=true;
-  const messages = {
-    missing:"找不到可啟動的遊戲，請先安裝遊戲。",
-    unsupported:"系統未宣告支援在第二螢幕啟動應用程式。",
-    denied:"系統拒絕在此私人虛擬螢幕啟動遊戲。",
-    allowed:"啟動權限檢查通過。尚未驗證遊戲顯示、擷取及觸控，仍使用前景執行。",
-    unknown:"無法確認這支手機的支援狀態。"
-  };
-  try{
-    const response=await fetch("/api/display-check",{headers:{"X-HSR":"1"},cache:"no-store"});
-    const info=await response.json();
-    displayResult=response.ok?(messages[info.result]||messages.unknown):(info.error||messages.unknown);
-  } catch {displayResult=messages.unknown;}
-  finally{
-    button.disabled=false;
-    const out=$("#probe-result");if(out)out.textContent=displayResult;
-  }
-}
-
 function drawSign() {
   const v = sign(), box = $("#sign");
   box.dataset.state = v.state;
@@ -496,20 +474,22 @@ function drawControls() {
   if (!S) return;
   const e = S.env, j = S.job, here = S.local, phone = onPhone(); let h = "";
   if (offline) { put("controls", `<button class="go" data-act="retry">重新連線</button>`); return; }
-  if (busy()) {
-    if (j.waiting) h += `<button class="go" data-act="resume">好了，繼續</button><div class="row" style="margin-top:.6rem"><button class="btn grow" data-act="stop">停止</button></div><p class="tip">${phone ? "切回遊戲處理就好，完成後多半會自己接著跑。" : "在遊戲裡處理完，多半會自己接著跑。"}</p>`;
+  if (phone && e.countdown && !busy()) {
+    h += '<button class="go" data-kind="stop" data-act="stop">取消本次排程</button><p class="tip">'+esc(e.notice || "等待手機解鎖")+'</p>';
+  } else if (busy()) {
+    if (phone && e.notice) h += '<p class="tip">'+esc(e.notice)+'</p>';
+    if (j.waiting) h += `<button class="go" data-act="resume">好了，繼續</button><div class="row" style="margin-top:.6rem"><button class="btn grow" data-act="stop">停止</button></div><p class="tip">${phone ? "請先查看遊戲快照，若需手動接管，請先停止任務。" : "在遊戲裡處理完，多半會自己接著跑。"}</p>`;
     else {
       const paused = j.note === "已暫停", own = !phone && j.inner === null || ["main","side","nonmain","grow","claims","events","chests","peek"].includes(j.task);
       h += `<button class="go" data-kind="stop" data-act="stop">停止</button>`;
       if (!phone && !own) h += `<div class="row" style="margin-top:.6rem"><button class="btn grow" data-act="${paused ? "resume" : "pause"}">${paused ? "繼續" : "暫停"}</button></div>`;
-      h += `<p class="tip">${virtual() ? "遊戲在虛擬螢幕執行中。按停止可中止任務。" : phone ? "手機要停在遊戲畫面，先不要碰螢幕。你碰了它會先停下來讓你用，放開 4 秒再接著跑；切到別的 App 也會等你切回來。" : here ? "跑的時候先不要動滑鼠和鍵盤。主線、支線、強化、活動和寶箱可以按 F10 停止，動了滑鼠也會先停下來讓你用。" : "電腦那邊不要動滑鼠和鍵盤，手機可以照常用。"}</p>`;
+      h += `<p class="tip">${virtual() ? "遊戲在虛擬螢幕執行中。按停止可中止任務。" : phone ? "請檢查 Shizuku 連線。" : here ? "跑的時候先不要動滑鼠和鍵盤。主線、支線、強化、活動和寶箱可以按 F10 停止，動了滑鼠也會先停下來讓你用。" : "電腦那邊不要動滑鼠和鍵盤，手機可以照常用。"}</p>`;
     }
   } else if (phone && e.screen === "lost") {
     h += '<div class="ask">虛擬螢幕已中斷。<button class="link" data-go="setup">前往設定</button></div>';
   } else if (phone && e.code === "hands") {
-    h += `<div class="ask"><p><b>先打開無障礙功能</b>，App 才看得到遊戲畫面、也才能幫你點。</p>${e.waiting ? `<p style="margin-top:.5rem">開關是開著的，但沒有連上。把它關掉再打開一次就好。</p>` : `<ol><li>按下面的按鈕，找到「已安裝的應用程式」或「已下載的 App」</li><li>點「星鐵調度台」，把開關打開並允許</li><li>回到這裡</li></ol>`}
-      <div class="row"><button class="btn" data-act="sys" data-v="hands">打開無障礙設定</button></div>
-      <details data-k="blocked"><summary>開關是灰的、打不開</summary><p>Android 13 以後，不是從 Play 商店裝的 App 要多一步：</p><ol><li>按下面的按鈕打開 App 資訊</li><li>按右上角的「⋮」，選「允許受限制的設定」</li><li>再回去打開無障礙開關</li></ol><p style="margin-top:.5rem">右上角沒有「⋮」的話，先去點一次灰色的開關，再回來看。</p><div class="row"><button class="btn" data-act="sys" data-v="app">打開 App 資訊</button></div></details></div>`;
+    h += '<button class="go" data-go="setup">設定 Shizuku</button><p class="tip">'+esc(
+      {offline:"請先在 Shizuku 啟動 ADB 服務。",permission:"請授權調度台使用 Shizuku。",ready:"已授權，請建立虛擬螢幕。",active:"請在虛擬螢幕開啟遊戲，確認遊戲畫面。"}[e.screen] || "請確認 Shizuku 連線。")+'</p>';
   } else if (phone && e.code === "nogame") {
     h += `<div class="ask"><p>這支手機上找不到《崩壞：星穹鐵道》。先安裝並登入一次，再回來這裡。雲遊戲也可以。</p></div>`;
   } else if (e.code === "missing") {
@@ -526,7 +506,7 @@ function drawControls() {
   } else if (e.code === "ok") {
     if (needHero()) h += askHero();
     h += `<button class="go" data-act="all">${j && j.state === "failed" ? "再跑一次" : "開始全自動"}</button>`;
-    h += `<p class="tip">${S.plan ? "重新排隊伍和體力，再把「設定」裡打開的項目跑一遍。" : "第一次會先讀取你的所有角色，角色越多等越久，讀完才開始跑。"}${virtual() ? "請先在設定檢視虛擬螢幕，確認遊戲顯示正常。" : phone ? "按下去會切到遊戲，左下角有小牌子可以停止。" : e.uac ? (here ? "開跑時電腦會跳出權限視窗，按「是」。" : "開跑時電腦會跳出權限視窗，要有人在電腦前按「是」；想直接從手機開跑，先在三月七的「設定 → 高級」打開「免 UAC 執行」，那裡會說明風險。") : ""}</p>`;
+    h += `<p class="tip">${S.plan ? "重新排隊伍和體力，再把「設定」裡打開的項目跑一遍。" : "第一次會先讀取你的所有角色，角色越多等越久，讀完才開始跑。"}${virtual() ? "請先在設定檢視虛擬螢幕，確認遊戲顯示正常。" : phone ? "請先檢查 Shizuku。" : e.uac ? (here ? "開跑時電腦會跳出權限視窗，按「是」。" : "開跑時電腦會跳出權限視窗，要有人在電腦前按「是」；想直接從手機開跑，先在三月七的「設定 → 高級」打開「免 UAC 執行」，那裡會說明風險。") : ""}</p>`;
   }
   h = fallen() + h;
   if (j && !busy() && j.hints.length) h += `<div class="ask">${j.hints.map(t => `<p>${esc(t)}</p>`).join("")}</div>`;
@@ -664,7 +644,7 @@ function drawSetup() {
   ${phone ? part("讀取角色", sw("read.relics", "每個人的遺器都細讀", "關掉的話只細讀隊伍會用到的人，其他人會跳過，比較快", s.read.relics) + sw("read.quick", "只重讀有變的人", "等級、數值和光錐都跟上次一樣的人，直接沿用上次的資料。覺得資料不對時關掉，會整個重讀", s.read.quick)) : ""}
   ${part("強化角色", `<div class="field"><div class="row"><select class="grow" data-set="grow.scope" data-f="scope" aria-label="要強化誰"><option value="team" ${s.grow.scope === "team" ? "selected" : ""}>只養隊伍裡的和設成優先的</option><option value="all" ${s.grow.scope === "all" ? "selected" : ""}>照順序養所有角色</option></select></div></div>${GROW.map(([k, n, t]) => sw("grow." + k, n, t, s.grow[k])).join("")}`)}
   ${phone || here ? part("請 AI 看畫面", `<p>不填也能用，遇到機關和小遊戲會停下來等你。填了之後，會把那時的遊戲畫面傳給你選的 AI，照它說的一步步操作，費用從你的 AI 帳號扣。</p>${sw("ai.on", "卡住、機關和小遊戲先問 AI", ai.has_key ? "" : "要先填金鑰", ai.on)}<div class="field"><label class="name" for="aikey">API 金鑰</label><input type="password" id="aikey" data-ai="key" data-f="aikey" autocomplete="off" placeholder="${ai.has_key ? "已經存好，要換再填" : "只存在這" + (phone ? "支手機" : "台電腦")}"><small style="margin-top:.35rem">Claude 的訂閱和 API 是分開的，金鑰要到 Claude Console 申請。</small><label class="name" for="aimodel">模型</label><input type="text" id="aimodel" data-ai="model" data-f="aimodel" value="${esc(ai.model)}" autocomplete="off"><label class="name" for="aiurl">網址</label><input type="url" id="aiurl" data-ai="url" data-f="aiurl" value="${esc(ai.url)}" placeholder="用 Claude 就留空；其他家填 OpenAI 相容的網址" autocomplete="off"><label class="name" for="ailimit">跑一次最多問幾次</label><select id="ailimit" data-set="ai.limit" data-f="ailimit">${[...new Set([100,200,400,800,1600,ai.limit])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === ai.limit ? "selected" : ""}>${n} 次</option>`).join("")}</select><small style="margin-top:.35rem">每問一次會傳一張圖，大約 3 千個 token。</small><div class="row"><button class="btn" data-act="ai">儲存</button>${ai.has_key ? `<button class="btn" data-act="tryai">測試</button><button class="btn" data-act="noai">刪掉金鑰</button>` : ""}</div><small id="aisay" role="status" style="margin-top:.5rem"></small></div>`) : ""}
-  ${part("每天自動發車", `<div class="field"><small>${phone ? "時間到了會倒數 15 秒再開始，按小牌子上的「停止」就取消。手機要充電，無障礙功能要開著。手機有設密碼或指紋的話，程式不能幫你解鎖，會把螢幕叫醒等你 30 分鐘，沒有解鎖今天就不跑。" : "電腦要開著、不能鎖定螢幕，調度台的視窗也要開著。"}</small><div class="row"><input type="time" data-f="time" id="time" value="${esc(s.schedule || "04:30")}" aria-label="發車時間"><button class="btn" data-act="schedule">${s.schedule ? "改成這個時間" : "打開"}</button>${s.schedule ? `<button class="btn" data-act="unschedule">關閉</button>` : ""}</div></div>`)}
+  ${part("每天自動發車", `<div class="field"><small>${phone ? "須保持調度台、Shizuku 和虛擬螢幕運作，且遊戲可見。倒數期間可在總覽按停止，未連線時略過本次排程。" : "電腦要開著、不能鎖定螢幕，調度台的視窗也要開著。"}</small><div class="row"><input type="time" data-f="time" id="time" value="${esc(s.schedule || "04:30")}" aria-label="發車時間"><button class="btn" data-act="schedule">${s.schedule ? "改成這個時間" : "打開"}</button>${s.schedule ? `<button class="btn" data-act="unschedule">關閉</button>` : ""}</div></div>`)}
   ${phone ? "" : part("養成素材怎麼刷", `<div class="field"><div class="row"><select class="grow" data-set="farm" data-f="farm" aria-label="養成素材怎麼刷"><option value="auto" ${s.farm === "auto" ? "selected" : ""}>自動排（不用進遊戲設定）</option><option value="target" ${s.farm === "target" ? "selected" : ""}>照遊戲裡的培養目標</option></select></div><small style="margin-top:.5rem">自動排看不到背包，次數用估的。培養目標會扣掉背包已有的，比較準，但每換一個角色要自己在遊戲裡設一次。</small></div>`)}
   ${phone ? "" : part("開拓者", `<div class="field"><div class="chips">${[["caelus","穹（男）"],["stelle","星（女）"]].map(([v, n]) => `<label><input type="radio" name="hero" data-set="trailblazer" data-f="hero${v}" value="${v}" ${s.trailblazer === v ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>`)}
   ${part("攻略資料", `<div class="field"><small>${S.guide.count} 名角色，遊戲 ${esc(S.guide.game)} 版，整理於 ${esc(S.guide.built_at)}。每次改版後更新一次。來源是 Fribbels 的遺器最佳化工具與 StarRailRes。</small><div class="row"><button class="btn" data-act="start" data-v="guide" ${busy() ? "disabled" : ""}>更新攻略</button></div></div>`)}
@@ -803,7 +783,6 @@ document.addEventListener("click", async ev => {
   }
   if (act === "preview-game") return previewGame();
   if (act === "jump-single") return $("#single-panel")?.scrollIntoView({block:"start"});
-  if (act === "probe-display") return probeDisplay(b);
   if (act === "updates") {
     const status = $("#update-result");
     b.disabled = true;
@@ -825,7 +804,6 @@ document.addEventListener("click", async ev => {
   if (act === "install") return post("/api/start", {task:"install"}).then(loop);
   if (["stop","pause","resume","again","forget"].includes(act)) return post("/api/control", {action:act});
   if (act === "open") return post("/api/open");
-  if (act === "sys") return post("/api/open", {what:v});
   if (act === "history") return showHistory();
   if (act === "close-history") return historyBox.close();
   if (act === "preview-report") return showHistory(v);

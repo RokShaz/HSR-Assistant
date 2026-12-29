@@ -20,9 +20,9 @@ android {
     buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "tw.hsr.dispatch"
-        minSdk = 30          // 讀畫面用的無障礙截圖從 Android 11 開始才有
+        minSdk = 30          // Android 11 以上
         targetSdk = 35
-        versionCode = 28
+        versionCode = 29
         versionName = "4.9"
         ndk { abiFilters += phoneOnly.split(",") }
     }

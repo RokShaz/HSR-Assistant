@@ -12,7 +12,7 @@ import com.chaquo.python.Python
 import java.util.Calendar
 import kotlin.concurrent.thread
 
-/** 定時開跑的鬧鐘。時間存在手機裡；手機重開機、App 更新之後鬧鐘會不見，無障礙功能一連上就重新排。 */
+/** 定時開跑的鬧鐘。時間存在手機裡；手機重開機、App 更新之後鬧鐘會不見，開啟調度台時就重新排。 */
 class Alarm : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -29,7 +29,7 @@ class Alarm : BroadcastReceiver() {
 
         /**
          * 叫醒 Python，由它決定要不要開始。App 還沒開的話要載入一陣子，廣播等太久系統會把 App 關掉，所以不等；
-         * 無障礙功能連著，App 不會因此被收掉，但這段時間手機不能睡著。
+         * 這段時間手機不能睡著。
          */
         private fun ring(app: Context) {
             val lock = app.getSystemService(PowerManager::class.java)
@@ -47,7 +47,7 @@ class Alarm : BroadcastReceiver() {
             }
         }
 
-        /** 無障礙功能（重新）連上：把鬧鐘排回去。鬧鐘響了、還沒開始 App 就被系統關掉的話，再叫一次，最多兩次。 */
+        /** 啟動調度台：把鬧鐘排回去。鬧鐘響了、還沒開始 App 就被系統關掉的話，再叫一次，最多兩次。 */
         fun back(context: Context) {
             arm(context)
             val book = saved(context)

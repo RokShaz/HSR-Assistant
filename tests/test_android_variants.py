@@ -18,7 +18,7 @@ class AndroidVariantTests(unittest.TestCase):
         self.assertRegex(debug[1], r'applicationIdSuffix\s*=\s*"\.debug"')
         self.assertEqual(gradle.count("applicationIdSuffix"), 1)
 
-    def test_launcher_and_accessibility_labels_distinguish_the_apps(self):
+    def test_launcher_labels_distinguish_the_apps(self):
         def label(variant):
             path = APP / "src" / variant / "res/values/strings.xml"
             self.assertTrue(path.is_file())
@@ -26,8 +26,8 @@ class AndroidVariantTests(unittest.TestCase):
         self.assertEqual(label("main"), "星鐵調度台")
         self.assertIn("測試", label("debug"))
         app = XML.parse(MAIN / "AndroidManifest.xml").find("application")
-        for node in (app, app.find("service")):
-            self.assertEqual(node.get(ANDROID + "label"), "@string/app_name")
+        self.assertEqual(app.get(ANDROID + "label"), "@string/app_name")
+        self.assertIsNone(app.find("service"))
 
     def test_share_uses_the_installed_package_and_read_only_grant(self):
         providers = {p.get(ANDROID + "name"): p for p in

@@ -12,6 +12,7 @@ import kotlin.system.exitProcess
 /** Shizuku v13 ADB user service. No command strings or display IDs from clients. */
 class GameScreenService(private val client: Context) : IGameScreen.Stub() {
     private var screen: VirtualDisplay? = null
+    @Volatile private var input: GameInput? = null
     private var target = ""
     private val games = setOf("com.HoYoverse.hkrpgoversea", "com.miHoYo.hkrpg",
         "com.miHoYo.hkrpg.bilibili", "com.miHoYo.cloudgames.hkrpg")
@@ -20,7 +21,7 @@ class GameScreenService(private val client: Context) : IGameScreen.Stub() {
         check(Process.myUid() == 2000 && Binder.getCallingUid() == client.applicationInfo.uid)
     }
 
-    @Synchronized override fun open(surface: Surface, game: String): Int {
+    @Synchronized override fun open(surface: Surface, game: String, owner: android.os.IBinder): Int {
         try {
             verify()
             require(game in games && surface.isValid && screen == null)
@@ -34,6 +35,8 @@ class GameScreenService(private val client: Context) : IGameScreen.Stub() {
                 val created = manager.createVirtualDisplay("HSR game", 1280, 720, 240, surface, flags)
                     ?: return -1
                 screen = created
+                owner.linkToDeath({ destroy() }, 0)
+                input = GameInput(shell, created.display, game)
                 target = game
                 return created.display.displayId
             } finally { Binder.restoreCallingIdentity(caller) }
@@ -53,14 +56,31 @@ class GameScreenService(private val client: Context) : IGameScreen.Stub() {
         } finally { process.destroy() }
     }
 
+    private inline fun <T> asOwner(block: () -> T): T {
+        verify()
+        val caller = Binder.clearCallingIdentity()
+        return try { block() } finally { Binder.restoreCallingIdentity(caller) }
+    }
+
+    override fun visible() = asOwner { input?.visible() == true }
+    override fun begin() = asOwner { input?.begin() == true }
+    override fun touch(points: FloatArray, time: Int, hold: Int) =
+        asOwner { input?.touch(points, time, hold) == true }
+    override fun steer(points: FloatArray) = asOwner { input?.steer(points) == true }
+    override fun cancel() { asOwner { input?.cancel() } }
+
     @Synchronized override fun close() {
         verify()
+        input?.cancel()
+        input = null
         screen?.release()
         screen = null
         target = ""
     }
 
     @Synchronized override fun destroy() {
+        input?.cancel()
+        input = null
         screen?.release()
         exitProcess(0)
     }

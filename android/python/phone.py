@@ -24,14 +24,6 @@ class Handler(web.Pages):
                     self.send(404)
                 else:
                     self.send(200, bytes(data), "image/jpeg")
-            elif url.path == "/api/display-check" and self.command == "GET" and self.headers.get("X-HSR") == "1":
-                engine = self.engine
-                with engine.lock:
-                    if engine.busy():
-                        raise Problem("請先停止任務再檢查。")
-                    game = next((g for g in engine._games() if engine.bridge.installed(g)), None)
-                    result = str(engine.bridge.checkDisplay(game)) if game else "missing"
-                self.json({"result": result})
             elif url.path == "/api/reports":
                 self.json({"reports": reports.recent(folder)})
             elif url.path == "/api/report":
@@ -53,13 +45,11 @@ class Handler(web.Pages):
                 if action == "permit":
                     bridge.permitScreen()
                 elif action == "open":
-                    if engine.settings.get("schedule"):
-                        raise Problem("實驗模式僅供手動操作，請先停用排程。")
                     game = next((g for g in engine._games() if bridge.installed(g)), None)
                     if not game:
                         raise Problem("找不到支援的遊戲。")
                     if not bridge.openScreen(game):
-                        raise Problem("無法建立虛擬螢幕，請確認裝置已解鎖、無障礙已連線且 Shizuku 已授權。")
+                        raise Problem("無法建立虛擬螢幕，請確認裝置已解鎖且 Shizuku 已授權。")
                     engine.made_hands = None
                 elif action == "close":
                     if not bridge.closeScreen():
@@ -71,8 +61,6 @@ class Handler(web.Pages):
                         raise Problem("無法在指定的虛擬螢幕啟動遊戲。")
                 else:
                     raise Problem("未知的螢幕操作。")
-        elif path == "/api/open" and data.get("what") in ("hands", "app"):
-            bridge.openSettings(data["what"])
         elif path == "/api/share":
             with engine.lock:
                 report = reports.prepare_share(engine.root / "reports", data, engine.TASKS)
