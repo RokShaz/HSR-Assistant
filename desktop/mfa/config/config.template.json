@@ -1,0 +1,7 @@
+{
+  "CurrentLanguage": "zh-Hant",
+  "EnableCheckVersion": false,
+  "EnableAutoUpdateResource": false,
+  "EnableAutoUpdateMFA": false,
+  "UI.LiveView.EnableLiveView": false
+}

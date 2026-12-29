@@ -20,7 +20,7 @@ class Panel(unittest.TestCase):
         self.assertEqual({t["entry"] for t in interface["task"]}, set(nodes))
         for name, node in nodes.items():
             self.assertEqual(node["args"][-1], name)
-            self.assertIn(name, {"Daily", "Rewards", "Panel", "Stop"})
+            self.assertIn(name, {"Daily", "Rewards", "Panel", "Stop"} | dispatch.START.keys())
 
     def test_no_writes_when_busy_or_scheduled(self):
         for extra in ({"job": {"state": "running"}}, {"settings": {"schedule": "06:00"}}, {"local": False}):
@@ -54,3 +54,15 @@ class Panel(unittest.TestCase):
         with patch.object(dispatch, "request", side_effect=[state, {"ok":True}]) as request:
             self.assertTrue(dispatch.dispatch("Stop"))
             request.assert_called_with("control", {"action":"stop"})
+
+    def test_start_once(self):
+        for key, task in dispatch.START.items():
+            state = dict(app="4.9", kind="desk", local=True, job=None)
+            with patch.object(dispatch, "request", side_effect=[state, {"ok":True}]) as req:
+                self.assertTrue(dispatch.dispatch(key))
+                req.assert_called_with("start", {"task":task})
+            state["job"] = {"state":"running"}
+            with patch.object(dispatch, "request", return_value=state) as req:
+                with self.assertRaises(ValueError):
+                    dispatch.dispatch(key)
+                req.assert_called_once_with("state")

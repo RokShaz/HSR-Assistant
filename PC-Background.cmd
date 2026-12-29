@@ -1,6 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not exist "runtime\python.exe" goto legacy
+"runtime\python.exe" tools\pc_background.py
+goto done
+:legacy
 if not exist ".venv\Scripts\python.exe" goto system
 ".venv\Scripts\python.exe" tools\pc_background.py
 goto done

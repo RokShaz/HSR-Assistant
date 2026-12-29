@@ -2,11 +2,88 @@
   "Panel": {
     "recognition": "DirectHit",
     "action": "Command",
-    "exec": "py",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
     "args": [
-      "-3.13",
+      "-X",
+      "utf8",
+      "-B",
       "{RESOURCE_DIR}/dispatch.py",
       "Panel"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "Stop": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
+    "args": [
+      "-X",
+      "utf8",
+      "-B",
+      "{RESOURCE_DIR}/dispatch.py",
+      "Stop"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "RunAll": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
+    "args": [
+      "-X",
+      "utf8",
+      "-B",
+      "{RESOURCE_DIR}/dispatch.py",
+      "RunAll"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "RunDaily": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
+    "args": [
+      "-X",
+      "utf8",
+      "-B",
+      "{RESOURCE_DIR}/dispatch.py",
+      "RunDaily"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "RunRewards": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
+    "args": [
+      "-X",
+      "utf8",
+      "-B",
+      "{RESOURCE_DIR}/dispatch.py",
+      "RunRewards"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "RunPower": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
+    "args": [
+      "-X",
+      "utf8",
+      "-B",
+      "{RESOURCE_DIR}/dispatch.py",
+      "RunPower"
     ],
     "detach": false,
     "pre_delay": 0,
@@ -15,9 +92,11 @@
   "Daily": {
     "recognition": "DirectHit",
     "action": "Command",
-    "exec": "py",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
     "args": [
-      "-3.13",
+      "-X",
+      "utf8",
+      "-B",
       "{RESOURCE_DIR}/dispatch.py",
       "Daily"
     ],
@@ -28,24 +107,13 @@
   "Rewards": {
     "recognition": "DirectHit",
     "action": "Command",
-    "exec": "py",
+    "exec": "{RESOURCE_DIR}/../../runtime/pythonw.exe",
     "args": [
-      "-3.13",
+      "-X",
+      "utf8",
+      "-B",
       "{RESOURCE_DIR}/dispatch.py",
       "Rewards"
-    ],
-    "detach": false,
-    "pre_delay": 0,
-    "post_delay": 0
-  },
-  "Stop": {
-    "recognition": "DirectHit",
-    "action": "Command",
-    "exec": "py",
-    "args": [
-      "-3.13",
-      "{RESOURCE_DIR}/dispatch.py",
-      "Stop"
     ],
     "detach": false,
     "pre_delay": 0,
