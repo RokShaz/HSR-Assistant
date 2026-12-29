@@ -57,7 +57,7 @@ object GameScreen {
             }
         }
         val config = Shizuku.UserServiceArgs(ComponentName(context, GameScreenService::class.java))
-            .daemon(false).processNameSuffix("game_screen").version(27)
+            .daemon(false).processNameSuffix("game_screen").version(28)
         args = config
         connection = link
         var success = false

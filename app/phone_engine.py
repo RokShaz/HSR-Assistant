@@ -108,6 +108,11 @@ class PhoneEngine(Base):
     def seen(self):
         self.inspect()
 
+    def _screen_status(self):
+        bridge = getattr(self, "bridge", None)
+        query = getattr(bridge, "screenStatus", None)
+        return str(query()) if query else ""
+
     def inspect(self):
         if self.environment.get("code") == "broken":
             return
@@ -119,9 +124,9 @@ class PhoneEngine(Base):
         else:
             self.environment = {"code": "ok"}
 
-        status = getattr(bridge, "screenStatus", None)
+        status = self._screen_status()
         if status:
-            self.environment["screen"] = str(status())
+            self.environment["screen"] = status
 
     @staticmethod
     def _games():
@@ -379,7 +384,7 @@ class PhoneEngine(Base):
 
     def start(self, task, again=None, **options):
         with self.lock:
-            screen = str(getattr(self.bridge, "screenStatus", lambda: "")())
+            screen = self._screen_status()
             if screen == "lost" or (again and again.get("virtual") and screen != "active"):
                 raise Problem("虛擬螢幕已中斷，請先到設定重新建立。")
             if screen == "active" and task not in ("plan", "guide") and not self.bridge.gameVisible():
@@ -774,7 +779,7 @@ class PhoneEngine(Base):
 
     def update(self, changes):
         with self.lock:
-            if changes.get("schedule") and str(getattr(self.bridge, "screenStatus", lambda: "")()) in ("active", "lost"):
+            if changes.get("schedule") and self._screen_status() in ("active", "lost"):
                 raise Problem("請先關閉虛擬螢幕。")
             before = self.settings["schedule"]
             super().update(changes)
