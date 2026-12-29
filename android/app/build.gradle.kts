@@ -4,11 +4,17 @@ plugins {
     id("com.chaquo.python")
 }
 
+dependencies {
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+}
+
 val phoneOnly = providers.gradleProperty("abi").getOrElse("arm64-v8a")
 val python = providers.gradleProperty("python").getOrElse("python3.13")
 val wheels = providers.gradleProperty("wheels").getOrElse(rootDir.resolve("wheels").path)
 
 android {
+    buildFeatures { aidl = true }
     namespace = "tw.hsr.dispatch"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
@@ -16,7 +22,7 @@ android {
         applicationId = "tw.hsr.dispatch"
         minSdk = 30          // 讀畫面用的無障礙截圖從 Android 11 開始才有
         targetSdk = 35
-        versionCode = 26
+        versionCode = 27
         versionName = "4.9"
         ndk { abiFilters += phoneOnly.split(",") }
     }

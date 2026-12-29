@@ -49,7 +49,7 @@ def assemble(dest, cache):
     shutil.copytree(dest / "desktop/mfa", dest / "mfa", dirs_exist_ok=True)
     shutil.copyfile(dest / "desktop/start.bat", dest / "start.bat")
     from build_dashboard import build
-    shutil.copyfile(dest / "desktop/dashboard/express.png", dest / "mfa/express.png")
+    shutil.copyfile(dest / "app/web/express.png", dest / "mfa/express.png")
     build(dest)
     runtime = dest / "runtime"
     (runtime / "python313._pth").write_text("python313.zip\n.\nLib/site-packages\n../app\nimport site\n", "ascii")

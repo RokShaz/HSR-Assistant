@@ -30,7 +30,12 @@ class AndroidVariantTests(unittest.TestCase):
             self.assertEqual(node.get(ANDROID + "label"), "@string/app_name")
 
     def test_share_uses_the_installed_package_and_read_only_grant(self):
-        provider = XML.parse(MAIN / "AndroidManifest.xml").find("application/provider")
+        providers = {p.get(ANDROID + "name"): p for p in
+                     XML.parse(MAIN / "AndroidManifest.xml").findall("application/provider")}
+        shizuku = providers["rikka.shizuku.ShizukuProvider"]
+        self.assertEqual(shizuku.get(ANDROID + "permission"), "android.permission.INTERACT_ACROSS_USERS_FULL")
+        self.assertEqual(shizuku.get(ANDROID + "authorities"), "${applicationId}.shizuku")
+        provider = providers[".ReportProvider"]
         self.assertEqual(provider.get(ANDROID + "authorities"), "${applicationId}.report")
         self.assertEqual(provider.get(ANDROID + "exported"), "false")
         bridge = (MAIN / "java/tw/hsr/dispatch/Bridge.kt").read_text(encoding="utf-8")

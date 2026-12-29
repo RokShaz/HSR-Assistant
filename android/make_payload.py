@@ -4,7 +4,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-PARTS = {"web": (ROOT / "app" / "web", ("index.html", "icon.svg", "manifest.webmanifest")),
+PARTS = {"web": (ROOT / "app" / "web", ("index.html", "express.png", "icon.svg", "manifest.webmanifest")),
          "data": (ROOT / "data", ("guide.json", "domains.json", "events.json")),
          "ocr": (ROOT / "data" / "ocr", ("det.onnx", "rec.onnx", "words.json"))}
 

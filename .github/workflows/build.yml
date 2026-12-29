@@ -119,7 +119,7 @@ jobs:
               assert "lib/arm64-v8a/libc++_shared.so" in apk.namelist()
               with zipfile.ZipFile(io.BytesIO(apk.read("assets/payload.zip"))) as payload:
                   assert payload.testzip() is None
-                  assert {"web/index.html", "ocr/rec.onnx", "ocr/det.onnx"} <= set(payload.namelist())
+                  assert {"web/index.html", "web/express.png", "ocr/rec.onnx", "ocr/det.onnx"} <= set(payload.namelist())
               files = set()
               for path in apk.namelist():
                   if path.startswith("assets/chaquopy/requirements-") and path.endswith(".imy"):

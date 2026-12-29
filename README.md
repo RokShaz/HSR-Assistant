@@ -6,9 +6,9 @@
 
 用畫面辨識安排《崩壞：星穹鐵道》的日常、體力與領獎任務。
 
-[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-Windows-x64.zip)
-[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-debug.apk)
-[![版本](https://img.shields.io/badge/4.9.0-beta.4-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.4)
+[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.5/HSR-Auto-Windows-x64.zip)
+[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.5/HSR-Auto-debug.apk)
+[![版本](https://img.shields.io/badge/4.9.0-beta.5-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.5)
 [![授權](https://img.shields.io/badge/license-AGPL--3.0-424b5a)](LICENSE)
 
 [下載與安裝](#下載與安裝) · [介面預覽](#介面預覽) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
@@ -19,12 +19,12 @@
 
 | 平台 | 4.9 Beta 3 | 啟動方式 |
 | --- | --- | --- |
-| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
-| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/HSR-Auto-debug.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
+| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.5/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
+| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.5/HSR-Auto-debug.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
 
 Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下載面板、匯入設定或安裝這兩個執行環境。
 
-[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.4) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.4/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
+[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.5) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.5/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
 
 ## 功能一覽
 
@@ -44,6 +44,15 @@ Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下
 
 Windows 版在 MFAAvalonia 中直接開啟總覽。左側搜尋任務，右側查看最近執行結果。畫面示範初次使用時尚未安裝助手的狀態。設定完成後，「設定助手」會變成「開始執行」。
 
+### Android 總覽與設定
+
+<p align="center">
+  <img src="docs/android.png" width="43%" alt="手機總覽與單項執行">
+  <img src="docs/shizuku.png" width="40%" alt="Shizuku 授權前的設定頁">
+</p>
+
+以上為手機尺寸的介面預覽，使用模擬的助手與授權狀態。首屏顯示已選任務、完成步驟、執行方式及排程。
+
 ## 第一次使用
 
 ### Windows
@@ -60,7 +69,18 @@ Windows 版在 MFAAvalonia 中直接開啟總覽。左側搜尋任務，右側�
 
 1. 確認手機支援 64 位元 ARM，核對 APK 來源後依系統提示安裝。測試版套件名稱為 `tw.hsr.dispatch.debug`。
 2. 閱讀無障礙服務的畫面讀取及操作說明，再決定是否授權。
-3. 在「運行」查看已選項目，按「編輯任務」調整組合。先測試單項任務與停止功能，遊戲保持前景。
+3. 在「總覽」查看已選項目，按「編輯任務」調整組合。先測試單項任務與停止功能，遊戲保持前景。
+
+### Android 虛擬螢幕（實驗功能）
+
+一般使用預設為前景執行。以下模式需要無障礙服務和 [Shizuku 13 或更新版](https://shizuku.rikka.app/zh-hant/guide/setup/) 的 ADB 模式。授權代表允許本 App 使用 ADB 層級的能力，請只授權可信版本。可在 Shizuku 管理已授權的應用程式。
+
+1. 先退出遊戲、停用每日排程，確認手機解鎖。依 Shizuku 指引啟動服務。
+2. 在調度台「設定 → 執行方式」按「要求授權」，在系統提示確認後，按「建立虛擬螢幕」。
+3. 按「在虛擬螢幕開啟遊戲」，再按「查看當前畫面」。確認快照顯示正確的遊戲畫面，先回「總覽」試單項任務。
+4. 任務中可用「停止」。結束後在設定按「關閉虛擬螢幕」，遊戲可能隨之結束，請先儲存進度。
+
+此模式建立 1280 × 720 的獨立畫面。若系統拒絕啟動、遊戲跑到主螢幕、畫面全黑或手勢無效，請停止並關閉虛擬螢幕。裝置支援度取決於系統和遊戲，尚未完成實機遊戲驗證。連線中斷後請手動重建，無法保證鎖屏或熄屏執行。「一般 App 權限檢查」只反映未使用 Shizuku 的啟動限制。
 
 ## 常見問題
 
@@ -92,4 +112,5 @@ Windows 先停止工作並退出，備份 `userdata` 和 `mfa/config`，新版�
 
 - [MFAAvalonia](https://github.com/MaaXYZ/MFAAvalonia) 與 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 提供 Windows 主介面與指令執行框架。[隨附元件及對應原始碼](licenses/windows.md)
 - [三月七小助手](https://github.com/moesnow/March7thAssistant) 提供部分 Windows 遊戲任務的執行能力。
+- [Shizuku API 13.1.5](https://github.com/RikkaApps/Shizuku-API) 提供選用的 Android ADB 授權與使用者服務。
 - [OK-Manager](https://github.com/ok-oldking/ok-manager) 的任務管理與子會話操作方式提供了設計參考。

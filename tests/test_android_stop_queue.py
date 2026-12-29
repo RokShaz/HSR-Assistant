@@ -61,6 +61,14 @@ class AndroidStopQueueTests(unittest.TestCase):
         ))
         self.assertIn("if (accepting) pump()", body("finish"))
 
+    def test_all_gestures_use_current_display(self):
+        self.assertEqual(SOURCE.count("dispatchGesture("), 1)
+        self.assertIn("gesture.displayId != GameScreen.displayId", body("dispatchGestureToGame"))
+        self.assertIn("GameScreen.foreground(this).isEmpty()", body("dispatchGestureToGame"))
+        for line in SOURCE.splitlines():
+            if "GestureDescription.Builder()" in line:
+                self.assertIn(".setDisplayId(GameScreen.displayId)", line)
+
     def test_stop_lifts_a_finger_that_is_still_down(self):
         """搖桿和拖曳的每一筆都寫「後面還有」，少了最後一筆，系統會讓手指一直按著。"""
         lift = body("liftFinger")

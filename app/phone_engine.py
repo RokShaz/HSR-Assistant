@@ -119,6 +119,10 @@ class PhoneEngine(Base):
         else:
             self.environment = {"code": "ok"}
 
+        status = getattr(bridge, "screenStatus", None)
+        if status:
+            self.environment["screen"] = str(status())
+
     @staticmethod
     def _games():
         from bot.hands_phone import GAMES
@@ -256,6 +260,8 @@ class PhoneEngine(Base):
             record["memory"] = raw["memory"][:120]
         if isinstance(raw.get("log"), list):
             record["log"] = [line[:500] for line in raw["log"][-60:] if isinstance(line, str)]
+        if raw.get("virtual") is True:
+            record["virtual"] = True
         return record
 
     def _remove_resume_file(self, path, message):
@@ -279,7 +285,7 @@ class PhoneEngine(Base):
         try:
             progress = {
                 "task": job.task, "title": job.title, "steps": job.steps, "began": job.started, "since": job.since, "beat": self.marked,
-                "tries": job.tries if self.marked - job.since < cutoff.CALM else 0, "memory": str(self.bridge.memory()), "log": list(self.log)[-60:]}
+                "virtual": getattr(job, "virtual", False), "tries": job.tries if self.marked - job.since < cutoff.CALM else 0, "memory": str(self.bridge.memory()), "log": list(self.log)[-60:]}
             with self._marker_lock:
                 if self.job is job and not job.stopping:
                     save_json(self.user / "going.json", progress)
@@ -339,6 +345,9 @@ class PhoneEngine(Base):
                                                       "about.json": {"app": VERSION, "device": str(self.bridge.device()), "why": why}})
         self.going = going
         self.fell = {"title": going["title"], "why": why, "report": report, "auto": False}
+        if going.get("virtual"):
+            self.fell["why"] += "。虛擬螢幕已中斷，請重新建立後手動接續"
+            return
         if needs_review:
             self.fell["why"] += "。剛復原過資料，請確認設定後再手動接著跑"
             return
@@ -369,13 +378,20 @@ class PhoneEngine(Base):
         self.fell = self.going = None
 
     def start(self, task, again=None, **options):
-        job = super().start(task, again, **options)
+        with self.lock:
+            screen = str(getattr(self.bridge, "screenStatus", lambda: "")())
+            if screen == "lost" or (again and again.get("virtual") and screen != "active"):
+                raise Problem("虛擬螢幕已中斷，請先到設定重新建立。")
+            if screen == "active" and task not in ("plan", "guide") and not self.bridge.gameVisible():
+                raise Problem("請先到設定啟動虛擬螢幕上的遊戲，確認畫面後再試。")
+            job = super().start(task, again, virtual_screen=screen == "active", **options)
         if not again:
             self.fell = None
         self.going = None
         return job
 
     def _work(self, job, work, options):
+        job.virtual = options.pop("virtual_screen", False)
         job.since = time.time()
         if job.task in ("plan", "guide"):
             return super()._work(job, work, options)
@@ -758,6 +774,8 @@ class PhoneEngine(Base):
 
     def update(self, changes):
         with self.lock:
+            if changes.get("schedule") and str(getattr(self.bridge, "screenStatus", lambda: "")()) in ("active", "lost"):
+                raise Problem("請先關閉虛擬螢幕。")
             before = self.settings["schedule"]
             super().update(changes)
             changed = self.settings["schedule"] != before

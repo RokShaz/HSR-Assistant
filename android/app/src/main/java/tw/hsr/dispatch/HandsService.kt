@@ -43,6 +43,16 @@ class HandsService : AccessibilityService() {
 
     companion object {
         @Volatile var current: HandsService? = null
+        fun idle(): Boolean {
+            val service = current ?: return true
+            val done = CountDownLatch(1)
+            var ok = false
+            service.hand.post {
+                ok = !service.working && service.moves.isEmpty() && service.held == null && service.target == null
+                done.countDown()
+            }
+            return done.await(2, TimeUnit.SECONDS) && ok
+        }
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -84,9 +94,9 @@ class HandsService : AccessibilityService() {
 
     /** 最前面的程式。 */
     fun foreground(): String = try {
-        rootInActiveWindow?.packageName?.toString() ?: front
+        if (GameScreen.selected) GameScreen.foreground(this) else rootInActiveWindow?.packageName?.toString() ?: front
     } catch (_: Exception) {
-        front
+        if (GameScreen.selected) "" else front
     }
 
     // ---- 眼睛 ----
@@ -100,6 +110,11 @@ class HandsService : AccessibilityService() {
     /** 截一張圖並縮到指定高度（寬度照比例），像素是 RGBA。下一次截圖會蓋掉同一塊像素，拿到之後要馬上複製走。 */
     @Synchronized
     fun grab(height: Int): Frame? {
+        if (GameScreen.selected) {
+            failure = "虛擬螢幕沒有可用的遊戲畫面"
+            if (GameScreen.foreground(this).isEmpty()) return null
+            return GameScreen.frame()?.let { shrink(it, height) }
+        }
         repeat(12) {      // 系統限制截圖的間隔（Android 11 是一秒一張），太快就等一下再試
             val box = AtomicReference<Frame?>()
             val wait = CountDownLatch(1)
@@ -217,13 +232,22 @@ class HandsService : AccessibilityService() {
     }
 
     /** 搖桿是一筆接一筆按住的：不補上「放開」的最後一筆，系統會讓那根手指一直按著，停止之後角色還會往前跑。這是收尾，不是新的動作。 */
+    private fun dispatchGestureToGame(gesture: GestureDescription, callback: GestureResultCallback, handler: Handler): Boolean {
+        if (gesture.displayId != GameScreen.displayId) return false
+        if (GameScreen.selected && GameScreen.foreground(this).isEmpty()) {
+            target = null
+            return false
+        }
+        return try { dispatchGesture(gesture, callback, handler) } catch (_: RuntimeException) { false }
+    }
+
     private fun liftFinger() {
         val before = held ?: return
         held = null
         working = true
         val path = Path().apply { moveTo(at.x, at.y); lineTo(at.x, at.y) }
-        val last = GestureDescription.Builder().addStroke(before.continueStroke(path, 0, 12, false)).build()
-        val sent = dispatchGesture(last, object : GestureResultCallback() {
+        val last = GestureDescription.Builder().setDisplayId(GameScreen.displayId).addStroke(before.continueStroke(path, 0, 12, false)).build()
+        val sent = dispatchGestureToGame(last, object : GestureResultCallback() {
             override fun onCompleted(gesture: GestureDescription?) = finish(null, true)
             override fun onCancelled(gesture: GestureDescription?) = finish(null, false)
         }, hand)
@@ -249,7 +273,7 @@ class HandsService : AccessibilityService() {
             dragAndHold(move)
             return
         }
-        val builder = GestureDescription.Builder()
+        val builder = GestureDescription.Builder().setDisplayId(GameScreen.displayId)
         // 接著按住的那一筆要自己先開始，另一根手指晚一點點才下去，否則系統會整組取消
         val late = if (held != null) 20L else 0L
         val length = maxOf(150L, late + (move?.time ?: 0L) + 10)
@@ -279,7 +303,7 @@ class HandsService : AccessibilityService() {
         }
         held = next
         working = true
-        val sent = dispatchGesture(builder.build(), object : GestureResultCallback() {
+        val sent = dispatchGestureToGame(builder.build(), object : GestureResultCallback() {
             override fun onCompleted(gesture: GestureDescription?) {
                 broken = 0
                 finish(move, generation == actionGeneration)
@@ -321,7 +345,7 @@ class HandsService : AccessibilityService() {
             then(false)
             return
         }
-        val sent = dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), object : GestureResultCallback() {
+        val sent = dispatchGestureToGame(GestureDescription.Builder().setDisplayId(GameScreen.displayId).addStroke(stroke).build(), object : GestureResultCallback() {
             override fun onCompleted(gesture: GestureDescription?) = then(true)
 
             override fun onCancelled(gesture: GestureDescription?) {
@@ -368,8 +392,8 @@ class HandsService : AccessibilityService() {
         }
         press()
         val path = Path().apply { moveTo(center.x, center.y); lineTo(center.x, center.y) }
-        val tap = GestureDescription.Builder().addStroke(StrokeDescription(path, 0, 20)).build()
-        val sent = dispatchGesture(tap, object : GestureResultCallback() {
+        val tap = GestureDescription.Builder().setDisplayId(GameScreen.displayId).addStroke(StrokeDescription(path, 0, 20)).build()
+        val sent = dispatchGestureToGame(tap, object : GestureResultCallback() {
             override fun onCompleted(gesture: GestureDescription?) = finish(move, false)
             override fun onCancelled(gesture: GestureDescription?) = finish(move, false)
         }, hand)

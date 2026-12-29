@@ -110,6 +110,8 @@ class Pages(BaseHTTPRequestHandler):
         self.engine.seen()
         if url.path == "/":
             return self.file(self.web / "index.html", "text/html; charset=utf-8")
+        if url.path == "/express.png":
+            return self.file(self.web / "express.png", "image/png", "max-age=86400")
         if url.path in ("/icon.svg", "/manifest.webmanifest"):
             kind = "image/svg+xml" if url.path.endswith("svg") else "application/manifest+json"
             return self.file(self.web / url.path[1:], kind, "max-age=86400")
