@@ -7,4 +7,4 @@
 
 新增任務摘要、快速編輯、平台下載入口和選用控制面板。MirrorChyan 尚未啟用。離線測試與建置檢查無法涵蓋所有遊戲畫面，請先試單一任務及停止。
 
-[安裝與使用說明](https://github.com/RokShaz/-#readme)
+[安裝與使用說明](https://github.com/RokShaz/HSR-Assistant#readme)

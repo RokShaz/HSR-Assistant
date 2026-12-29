@@ -10,4 +10,4 @@
 
 本機控制僅用 127.0.0.1:8720，不接受其他網址。未設定 MirrorChyan。此包不含第三方程式。已用 MaaFramework 6.0.0 載入資源，尚未在 MFA 桌面視窗完成操作驗收。
 
-[專案範本](https://github.com/MaaXYZ/MaaPracticeBoilerplate) · [MFAAvalonia](https://github.com/MaaXYZ/MFAAvalonia) · [調度台原始碼與 AGPL-3.0 授權](https://github.com/RokShaz/-)
+[專案範本](https://github.com/MaaXYZ/MaaPracticeBoilerplate) · [MFAAvalonia](https://github.com/MaaXYZ/MFAAvalonia) · [調度台原始碼與 AGPL-3.0 授權](https://github.com/RokShaz/HSR-Assistant)

@@ -1,6 +1,6 @@
 # 下載與更新服務
 
-[GitHub Releases](https://github.com/RokShaz/-/releases) 提供完整包和 SHA-256。Windows x64、Android arm64-v8a 及選用面板分開打包。測試標籤產生 Pre-release，不自動安裝，不向 MirrorChyan 上傳。
+[GitHub Releases](https://github.com/RokShaz/HSR-Assistant/releases) 提供完整包和 SHA-256。Windows x64、Android arm64-v8a 及選用面板分開打包。測試標籤產生 Pre-release，不自動安裝，不向 MirrorChyan 上傳。
 
 ## MirrorChyan 接入條件
 

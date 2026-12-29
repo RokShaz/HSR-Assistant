@@ -549,7 +549,7 @@ function drawSetup() {
   ${here ? part("用手機遙控這台電腦", `${sw("phone", "讓手機連進來", "同一個 Wi-Fi、掃過 QR Code 的手機才進得來", s.phone)}<div class="row" style="margin-top:.75rem"><button class="btn" data-act="phone">顯示 QR Code</button></div>`) : ""}
   ${phone ? "" : part("三月七小助手", `<div class="field"><small>${S.env.version ? `版本 ${esc(S.env.version)}` : "還沒連上"}${S.env.folder ? `，位置 ${esc(S.env.folder)}` : ""}</small><div class="row">${here && S.env.version ? `<button class="btn" data-act="open">打開三月七</button>` : ""}<button class="btn" data-act="restore" ${S.can_restore && !busy() ? "" : "disabled"}>還原三月七原本的設定</button></div><small style="margin-top:.5rem">調度台會改它的隊伍、體力計畫和玩法開關。還原只會改回這幾項，你自己改過的其他設定不動。</small></div>`)}
   ${part("下載與更新", `<div class="downloads"><small>${phone ? "Android · arm64" : "Windows · x64"}　${esc(S.app)} 測試版</small>
-    <a href="https://github.com/RokShaz/-/releases" rel="noreferrer">GitHub 下載 · ${phone ? "Android APK" : "Windows ZIP"}</a>
+    <a href="https://github.com/RokShaz/HSR-Assistant/releases" rel="noreferrer">GitHub 下載 · ${phone ? "Android APK" : "Windows ZIP"}</a>
     ${here || phone ? '<div><button class="btn" data-act="updates">檢查版本</button></div><small id="update-result" role="status">MirrorChyan 尚未接入，請使用 GitHub。</small>' : ""}</div>`)}
   <p class="tip" style="margin-top:1.75rem">版本 ${esc(S.app)}。以 AGPL-3.0 授權，用到的作品與授權列在${phone ? "GitHub 原始碼的" : ""} licenses 資料夾。</p>`);
 }

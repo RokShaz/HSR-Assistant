@@ -6,11 +6,11 @@
 
 | 平台 | 直接下載 | 啟動方式 |
 | --- | --- | --- |
-| Windows 10／11 x64 | [Windows ZIP](https://github.com/RokShaz/-/releases/download/v4.9.0-beta.1/HSR-Auto-Windows-x64.zip) | 完整解壓後執行 `desktop\start.bat` |
-| Android 11 以上 · arm64-v8a | [Android APK](https://github.com/RokShaz/-/releases/download/v4.9.0-beta.1/HSR-Auto-debug.apk) | 直接在手機安裝，不需要電腦或 Termux |
-| Windows 選用介面 | [MFAAvalonia 面板 ZIP](https://github.com/RokShaz/-/releases/download/v4.9.0-beta.1/HSR-Auto-MFA.zip) | 另需 MFAAvalonia，請看[面板設定](desktop/mfa/README.md) |
+| Windows 10／11 x64 | [Windows ZIP](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.2/HSR-Auto-Windows-x64.zip) | 完整解壓後執行 `desktop\start.bat` |
+| Android 11 以上 · arm64-v8a | [Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.2/HSR-Auto-debug.apk) | 直接在手機安裝，不需要電腦或 Termux |
+| Windows 選用介面 | [MFAAvalonia 面板 ZIP](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.2/HSR-Auto-MFA.zip) | 另需 MFAAvalonia，請看[面板設定](desktop/mfa/README.md) |
 
-[所有版本](https://github.com/RokShaz/-/releases) · [SHA-256 校驗檔](https://github.com/RokShaz/-/releases/download/v4.9.0-beta.1/SHA256SUMS.txt) · [建置狀態](https://github.com/RokShaz/-/actions/workflows/build.yml)
+[所有版本](https://github.com/RokShaz/HSR-Assistant/releases) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.2/SHA256SUMS.txt) · [建置狀態](https://github.com/RokShaz/HSR-Assistant/actions/workflows/build.yml)
 
 下載後核對 SHA-256。Windows 可執行 `Get-FileHash 檔名`。若檔案不符請停止安裝。每個版本另附 `commit.txt` 方便對照原始碼。MirrorChyan 尚未接入，現階段直接使用 GitHub 免費下載。
 
@@ -31,7 +31,7 @@
 
 更新前先停止工作並備份。Windows 保留原目錄及 `userdata`，新版解壓到另一個資料夾。Android 測試包的簽章可能不同，無法覆蓋安裝時請保留原 App 及資料。
 
-[回報問題](https://github.com/RokShaz/-/issues)時請附平台、版本及重現步驟，移除 UID、帳號、金鑰及私人畫面。請勿公開完整執行紀錄。
+[回報問題](https://github.com/RokShaz/HSR-Assistant/issues)時請附平台、版本及重現步驟，移除 UID、帳號、金鑰及私人畫面。請勿公開完整執行紀錄。
 
 ## 開發
 
