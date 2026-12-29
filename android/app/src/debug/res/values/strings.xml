@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">星鐵調度台（測試）</string>
+    <string name="hands_short">測試版專用，請勿和正式版同時執行</string>
+    <string name="hands_about">這是獨立的測試版。開始工作後，會讀取遊戲畫面並代替你操作。若你自行設定 AI 金鑰並開啟求助功能，部分畫面可能傳給你選擇的服務。請只開啟要使用的那一版。</string>
+</resources>

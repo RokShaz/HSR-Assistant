@@ -1,0 +1,51 @@
+{
+  "interface_version": 2,
+  "name": "星鐵調度台",
+  "version": "4.9",
+  "license": "AGPL-3.0",
+  "description": "Windows 本機控制面板，請一次選一項。切換組合會保存勾選，請留意排程。",
+  "controller": [
+    {
+      "name": "調度台視窗",
+      "type": "Win32",
+      "win32": {
+        "window_regex": ".*星鐵調度台.*",
+        "screencap": "PrintWindow"
+      }
+    }
+  ],
+  "resource": [
+    {
+      "name": "本機調度台",
+      "path": [
+        "./resource"
+      ]
+    }
+  ],
+  "task": [
+    {
+      "name": "開啟調度台",
+      "entry": "Panel",
+      "description": "先執行 desktop/start.bat，再打開本機控制台。",
+      "default_check": false
+    },
+    {
+      "name": "選取日常與體力",
+      "entry": "Daily",
+      "description": "將全自動的勾選改為每日實訓、歷戰餘響與體力。請到調度台確認後啟動。",
+      "default_check": false
+    },
+    {
+      "name": "只選領取獎勵",
+      "entry": "Rewards",
+      "description": "僅勾選領星瓊，不會啟動遊戲。",
+      "default_check": false
+    },
+    {
+      "name": "停止調度台任務",
+      "entry": "Stop",
+      "description": "向本機調度台送出停止要求。請在調度台確認停止結果。",
+      "default_check": false
+    }
+  ]
+}

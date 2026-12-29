@@ -1,0 +1,14 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="tw.hsr.dispatch.visionx86.READ" />
+    <queries>
+        <package android:name="tw.hsr.dispatch.visionx86" />
+    </queries>
+    <application android:label="HSR Puzzle Lab" android:allowBackup="false">
+        <activity android:name=".LabActivity" android:exported="true" android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

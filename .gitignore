@@ -1,0 +1,34 @@
+__pycache__/
+*.pyc
+userdata/
+# 金鑰與編譯結果不進版本
+*.jks
+*.keystore
+pass.txt
+*.apk
+*.aab
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/wheels/
+android/app/src/main/jniLibs/
+android/app/src/main/assets/payload*
+
+# 由 prepare_sources.py / make_payload.py 產生的手機建置暫存檔
+/android/python/bot/
+/android/python/core.py
+/android/python/cutoff.py
+/android/python/guide_builder.py
+/android/python/phone_engine.py
+/android/python/planner.py
+/android/python/tsliteral.py
+/android/python/updates.py
+/.venv/
+/android/python/views.py
+/android/python/web.py
+/android/payload/
+/dist/
+
+# 任務步驟的對照表：由 tools/make_steps.py 在本機產生，不放進專案（資料的授權沒有核實）
+app/bot/steps_data.py

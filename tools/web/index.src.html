@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#dbe3ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14213a" media="(prefers-color-scheme: dark)">
+<title>星鐵調度台</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<style>
+@font-face{font-family:Sign;src:url(data:font/woff2;base64,%%FONT%%) format("woff2");font-display:block}
+:root{
+  color-scheme:light dark;
+  --ground:#dbe3ec; --panel:#eef2f7; --plate:#fdfefe; --ink:#14233f; --soft:#4a5b76; --rule:#b9c5d4;
+  --line:#1c4e9c; --on-line:#fff; --lamp:#e79a17; --clear:#1b7f57; --stop:#bf3229; --stop-fill:#bf3229;
+  --sign:Sign,"PingFang TC","Microsoft JhengHei UI","Noto Sans TC",sans-serif;
+  --text:system-ui,"PingFang TC","Microsoft JhengHei UI","Noto Sans TC","Noto Sans CJK TC",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ground:#14213a; --panel:#1d2d4b; --plate:#f1f4f8; --ink:#e8edf5; --soft:#a5b4ca; --rule:#3a4d70;
+  --line:#7fb0ff; --on-line:#0f1c34; --lamp:#f3b13c; --clear:#5fcf9d; --stop:#ff8d80;
+}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 1rem/1.65 var(--text);-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+h2,h3,p,ul,ol{margin:0;padding:0}
+ul,ol{list-style:none}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+
+/* 版面：手機一次看一頁，電腦左邊固定站牌與路線，右邊看隊伍、養成、設定 */
+.shell{max-width:76rem;margin:0 auto;padding:max(1rem,env(safe-area-inset-top)) 1rem 6.5rem}
+.page{display:none}
+.shell[data-page=run] #run,.shell[data-page=jade] #jade,.shell[data-page=teams] #teams,.shell[data-page=build] #build,.shell[data-page=setup] #setup{display:block}
+.tabs{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--rule);padding:.25rem .25rem max(.25rem,env(safe-area-inset-bottom))}
+.tabs button{min-height:3.25rem;border:0;background:none;color:var(--soft);font-family:var(--sign);font-size:1.0625rem;border-radius:.5rem}
+.tabs button[aria-current=page]{color:var(--ink);box-shadow:inset 0 .25rem 0 var(--line);border-radius:0}
+.phone-link{display:none}
+@media (min-width:60rem){
+  .shell{display:grid;grid-template-columns:25rem minmax(0,1fr);gap:0 2.5rem;padding:1.5rem 2rem 4rem;align-items:start}
+  .shell #run{display:block;position:sticky;top:1.5rem;grid-row:1/4}
+  .shell[data-page=run] #jade{display:block}
+  .tabs{position:static;grid-column:2;grid-template-columns:repeat(4,auto) 1fr;justify-content:start;gap:1.75rem;background:none;border:0;border-bottom:1px solid var(--rule);padding:0;margin-bottom:1.5rem}
+  .tabs button{min-height:2.75rem;font-size:1.25rem;padding:0}
+  .tabs [data-go=run]{display:none}
+  .tabs button[aria-current=page]{box-shadow:inset 0 -.25rem 0 var(--line)}
+  .tabs .phone-link{display:block;justify-self:end;font:600 1rem var(--text);color:var(--line)}
+}
+
+/* 站牌：現在跑到哪一站，上一站、下一站是什麼 */
+.sign{position:relative;background:var(--plate);color:#14233f;border-radius:.625rem;overflow:hidden;box-shadow:0 1px 0 #0002,0 .75rem 1.5rem -.75rem #0a1a3555}
+.sign-name{display:grid;place-items:center;min-height:7.25rem;padding:1.5rem 1rem .9rem;text-align:center;font:800 clamp(2rem,10vw,2.75rem)/1.2 var(--sign);letter-spacing:.06em;text-indent:.06em}
+.sign-band{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:2.75rem;background:#1c4e9c;color:#fff;font:700 1rem var(--sign)}
+.sign-band span{padding:0 1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sign-band .next{text-align:right}
+.sign-band i{width:1.5rem;height:1.5rem;background:#fff;border:.3rem solid #14233f;border-radius:50%}
+.sign-note{min-height:2.9rem;padding:.7rem 1rem;text-align:center;font-size:.9375rem;line-height:1.55;color:#33435f}
+.sign[data-state=running] i{border-color:#e79a17}
+.sign[data-state=done] .sign-band{background:#1b7f57}
+.sign[data-state=failed] .sign-band{background:#bf3229}
+.sign.arrive .sign-name>span,.sign.arrive .sign-band span{animation:arrive .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes arrive{from{transform:translateX(2.5rem);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sign.arrive *{animation:none!important}}
+
+/* 按鈕 */
+.go{display:block;width:100%;min-height:3.5rem;margin-top:1rem;border:0;border-radius:.625rem;background:var(--line);color:var(--on-line);font:700 1.25rem var(--sign)}
+.go:active{transform:translateY(1px)}
+.go[data-kind=stop]{background:var(--stop-fill);color:#fff}
+.btn{min-height:2.75rem;padding:.35rem 1rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--panel);font-weight:600}
+.btn:hover{border-color:var(--soft)}
+.link{border:0;background:none;padding:.5rem 0;min-height:2.75rem;color:var(--line);font-weight:600;text-align:left}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.row .grow{flex:1 1 10rem;min-width:0}
+.tip{margin-top:.75rem;color:var(--soft);font-size:.9375rem}
+.ask ol{margin:.5rem 0 0;padding-left:1.35rem;list-style:decimal}
+.ask li+li{margin-top:.35rem}
+.ask details{margin-top:.75rem}
+.ask b{font-weight:700}
+.acts{margin-top:.25rem}
+.acts li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem 1rem;align-items:center;padding:.7rem 0}
+.acts li+li{border-top:1px solid var(--rule)}
+.acts b{display:block;font:700 1.0625rem/1.5 var(--sign)}
+.acts small{display:block;color:var(--soft);font-size:.9375rem;line-height:1.5}
+.field label.name{display:block;font-weight:600;margin-top:.6rem}
+.field label.name+input,.field label.name+select{width:100%;margin-top:.25rem}
+.ask,.trouble{margin-top:1rem;padding:.9rem 1rem;border-left:.3rem solid var(--lamp);background:var(--panel);border-radius:0 .5rem .5rem 0}
+.trouble{border-color:var(--stop)}
+.ask .row,.trouble .row{margin-top:.6rem}
+
+/* 路線：這一趟會停的站 */
+.route{margin:1.5rem 0 0 .35rem}
+.route li{position:relative;display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:baseline;min-height:2.5rem;padding:.1rem 0 .65rem 2.1rem}
+.route li::before{content:"";position:absolute;left:0;top:.3rem;z-index:1;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--ground);border:.22rem solid var(--soft)}
+.route li::after{content:"";position:absolute;left:.475rem;top:1.1rem;bottom:-.55rem;width:.3rem;background:var(--rule)}
+.route li:last-child::after{display:none}
+.route b{font:700 1.0625rem/1.6 var(--sign)}
+.route small{color:var(--soft);font-size:.9375rem}
+.route [data-s=success]::before{background:var(--clear);border-color:var(--clear)}
+.route [data-s=success]::after{background:var(--clear)}
+.route [data-s=running]::before{border-color:var(--lamp);background:var(--lamp);box-shadow:0 0 0 .28rem #e79a1747}
+.route [data-s=failed]::before,.route [data-s=stopped]::before,.route [data-s=interrupted]::before{border-color:var(--stop);background:var(--stop)}
+.route [data-s=waiting] b,.route [data-s=skipped] b{color:var(--soft);font-weight:600}
+
+/* 其他操作 */
+.more{margin-top:1.75rem;border-top:1px solid var(--rule)}
+.more>section,.more>details{padding:1rem 0;border-bottom:1px solid var(--rule)}
+h2{font:800 1.5rem/1.35 var(--sign)}
+h3{font:700 1.125rem/1.5 var(--sign)}
+summary{cursor:pointer;font:700 1.0625rem/1.6 var(--sign);min-height:2.25rem;display:flex;align-items:center;gap:.5rem;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;width:.5rem;height:.5rem;border:solid var(--soft);border-width:0 .15rem .15rem 0;transform:rotate(45deg) translate(-.15rem,-.1rem);transition:transform .15s}
+details[open]>summary::after{transform:rotate(225deg) translate(-.15rem,-.1rem)}
+.log{max-height:18rem;overflow:auto;margin-top:.5rem;padding:.75rem;background:var(--panel);border-radius:.5rem;font-size:.8125rem;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
+.shot{display:block;width:100%;margin-top:.75rem;border-radius:.375rem}
+select,input[type=time],input[type=text],input[type=password],input[type=url]{min-height:2.75rem;max-width:100%;padding:.35rem .75rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--panel)}
+
+/* 隊伍：四節車廂連成一隊 */
+.lead{color:var(--soft);margin:.25rem 0 0}
+.mode{margin-top:1.75rem}
+.mode header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .75rem}
+.mode header p{color:var(--soft);font-size:.9375rem}
+.train{margin-top:.75rem}
+.train h4{margin:0 0 .35rem;font-size:.9375rem;font-weight:600;color:var(--soft)}
+.cars{display:grid;grid-template-columns:repeat(4,1fr);gap:.25rem}
+.car{position:relative;display:flex;flex-direction:column;background:var(--panel);min-width:0;padding:.6rem .5rem .5rem}
+.car:first-child{border-radius:1.25rem .25rem .25rem .25rem}
+.car:last-child{border-radius:.25rem .25rem .5rem .25rem}
+.face{width:2.75rem;height:2.75rem;border-radius:50%;object-fit:cover;background:var(--rule);background:color-mix(in srgb,var(--e) 24%,var(--ground));display:grid;place-items:center;font:800 1.25rem var(--sign);color:var(--ink);box-shadow:inset 0 0 0 .16rem var(--e)}
+.car b{display:block;margin-top:.4rem;font-size:.9375rem;line-height:1.35;overflow-wrap:anywhere}
+.car small{color:var(--soft);font-size:.8125rem;line-height:1.5}
+.gauge{height:.3rem;margin-top:auto;background:var(--rule);border-radius:1rem;overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--line)}
+.car .gauge{margin-top:.4rem}
+.wish{margin-top:.45rem;font-size:.9375rem;color:var(--soft)}
+.weak{margin-top:1.75rem;border-top:1px solid var(--rule);padding-top:.75rem}
+.weak fieldset{border:0;margin:.75rem 0 0;padding:0}
+.weak legend{padding:0;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.35rem}
+.chips label{position:relative;display:block}
+.chips input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.chips span{display:grid;place-items:center;min-width:2.75rem;min-height:2.5rem;padding:0 .7rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--panel)}
+.chips input:checked+span{background:var(--line);border-color:var(--line);color:var(--on-line);font-weight:700}
+.chips input:focus-visible+span{outline:3px solid var(--lamp);outline-offset:2px}
+
+/* 養成 */
+.farm{margin-top:1rem}
+.farm li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 1rem;padding:.6rem 0;border-bottom:1px solid var(--rule)}
+.farm small{grid-column:1/-1;color:var(--soft);font-size:.9375rem}
+.hero{border-bottom:1px solid var(--rule)}
+.hero>summary{display:grid;grid-template-columns:2.75rem minmax(0,1fr) auto auto;gap:.85rem;padding:.75rem 0;font:inherit}
+.hero>summary::after{margin:0 .25rem 0 0}
+.hero>summary b{font-size:1.0625rem}
+.hero>summary small{display:block;color:var(--soft);font-size:.9375rem;line-height:1.5}
+.hero>summary .num{font:700 1.25rem var(--sign)}
+.hero .body{padding:0 0 1.1rem 3.6rem}
+.hero .todo{margin-bottom:.9rem}
+.hero .todo li{padding-left:1.1rem;position:relative}
+.hero .todo li::before{content:"";position:absolute;left:.1rem;top:.62em;width:.45rem;height:.45rem;background:var(--lamp);border-radius:50%}
+dl{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.35rem .75rem;margin:0;font-size:.9375rem}
+dt{color:var(--soft)}
+dd{margin:0}
+.hero .row{margin-top:.9rem}
+.group{margin-top:1.75rem}
+.group>h3{padding-bottom:.35rem;border-bottom:.2rem solid var(--line)}
+@media (max-width:24rem){.hero .body{padding-left:0}}
+
+/* 星瓊：還剩多少放最大，活動像時刻表一列一列 */
+.sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .6rem;font:800 clamp(2.5rem,13vw,3.5rem)/1.15 var(--sign);font-variant-numeric:tabular-nums}
+.sum small{font:700 1.0625rem var(--sign);color:var(--soft)}
+.times{margin-top:.35rem}
+.times .switch{gap:.75rem}
+.times .switch b{font:700 1.0625rem/1.45 var(--sign)}
+.times .switch .num{font:700 1.25rem var(--sign);min-width:3.2rem;text-align:right}
+.times .off b,.times .off .num{color:var(--soft);font-weight:600}
+.got li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 1rem;padding:.6rem 0;border-bottom:1px solid var(--rule)}
+.got small{grid-column:1/-1;color:var(--soft);font-size:.9375rem}
+
+/* 設定 */
+.set{margin-top:1.75rem}
+.set>p{color:var(--soft);font-size:.9375rem}
+.switch{display:flex;align-items:center;gap:1rem;min-height:3.25rem;padding:.45rem 0;border-bottom:1px solid var(--rule);cursor:pointer}
+.switch>span{flex:1}
+.switch small,.field small{display:block;color:var(--soft);font-size:.9375rem;line-height:1.5}
+.switch input{appearance:none;flex:none;position:relative;width:3.1rem;height:1.8rem;margin:0;border-radius:1rem;background:var(--rule);transition:background .15s;cursor:pointer}
+.switch input::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.4rem;height:1.4rem;border-radius:50%;background:var(--plate);transition:transform .15s}
+.switch input:checked{background:var(--line)}
+.switch input:checked::after{transform:translateX(1.3rem)}
+.field{padding:.75rem 0;border-bottom:1px solid var(--rule)}
+.field>.row{margin-top:.5rem}
+.empty{margin-top:2rem;max-width:34rem}
+.empty p{margin:.5rem 0 1rem}
+
+dialog{width:min(24rem,calc(100vw - 2rem));padding:1.5rem;border:0;border-radius:.75rem;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:#0a1428b3}
+dialog img{display:block;width:100%;margin:1rem 0 .75rem;border-radius:.5rem}
+dialog code{display:block;overflow-wrap:anywhere;font-size:.875rem;color:var(--soft);user-select:all}
+.toast{position:fixed;left:50%;bottom:calc(5rem + env(safe-area-inset-bottom));z-index:9;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 2rem);padding:.7rem 1.1rem;border-radius:.5rem;background:var(--ink);color:var(--ground);font-weight:600}
+/* 手機紀錄 */
+#history-box{width:min(27rem,calc(100vw - 1.5rem));max-height:88vh;padding:0;overscroll-behavior:contain}
+#history-box header{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem 1rem;border-bottom:1px solid var(--rule)}
+#history-body{padding:1rem;overflow-wrap:anywhere}
+#history-body .tip{margin:0 0 .75rem}
+#history-body .btn{width:100%}
+#history-body .go{font:700 1.05rem var(--text);min-height:3rem;margin:.75rem 0 .5rem}
+.history-entry{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.5rem;width:100%;min-height:4.5rem;padding:.7rem 0;border:0;border-top:1px solid var(--rule);background:none;text-align:left}
+.history-entry small{display:block;font-size:.875rem;color:var(--soft);font-variant-numeric:tabular-nums}
+.history-entry strong{font-size:.94rem;color:var(--line)}
+.history-steps{margin:.75rem 0;border-block:1px solid var(--rule)}
+.history-steps li{display:flex;gap:.5rem;justify-content:space-between;align-items:center;padding:.42rem 0;font-size:.9375rem}
+.history-steps small{flex-shrink:0;color:var(--soft);font-size:.875rem}
+#history-error:not(:empty){margin:.8rem 1rem;color:var(--stop);font-weight:600}
+.history-warn{color:var(--stop);font-weight:600;margin:.5rem 0}
+.dispatch,.queue-head{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.dispatch{margin:.2rem 0 1rem;font:700 1.25rem var(--text)}
+.dispatch span,.queue-head small{font:600 .84rem var(--text);color:var(--soft)}
+.dispatch b:before{content:"";display:inline-block;width:.55rem;height:1.1rem;transform:skew(-16deg);background:var(--line);margin-right:.55rem;border-radius:.12rem}
+#queue{margin-top:1rem;padding:1rem;border:1px solid var(--rule);border-radius:1rem;background:var(--panel)}
+.queue-list{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.8rem}
+.queue-list span{padding:.32rem .65rem;background:var(--ground);border-radius:.55rem;font-size:.9rem}
+.queue-head .link,.downloads a{color:var(--line);font-weight:600}
+.downloads a{display:inline-block;padding:.55rem 0}
+@media(min-width:60rem){
+  .shell #run{max-height:calc(100dvh - 3rem);overflow:auto;padding-right:.65rem;scrollbar-width:thin}
+  .shell .tabs{background:var(--panel);padding:.4rem .8rem;gap:1rem;border:1px solid var(--rule);border-radius:1rem}
+  .shell .tabs button{padding:0 .7rem;font-size:1.05rem;border-radius:.7rem}
+  .shell .tabs button[aria-current=page]{background:var(--line);color:var(--on-line);box-shadow:none}
+}
+</style>
+</head>
+<body>
+<main class="shell" data-page="run">
+  <section class="page" id="run" aria-label="運行">
+    <div class="dispatch"><b>星鐵調度台</b><span id="platform"></span></div>
+    <div class="sign" id="sign" data-state="idle" role="status" aria-live="polite">
+      <div class="sign-name"><span id="sign-now">檢查中</span></div>
+      <div class="sign-band"><span id="sign-prev"></span><i aria-hidden="true"></i><span class="next" id="sign-next"></span></div>
+      <p class="sign-note" id="sign-note"></p>
+    </div>
+    <div id="controls"></div>
+    <ol class="route" id="route" hidden></ol>
+    <section id="queue" aria-label="已啟用的任務" hidden></section>
+    <div class="more" id="more"></div>
+  </section>
+  <nav class="tabs" aria-label="頁面">
+    <button data-go="run" aria-current="page">運行</button>
+    <button data-go="jade">星瓊</button>
+    <button data-go="teams">隊伍</button>
+    <button data-go="build">養成</button>
+    <button data-go="setup">設定</button>
+    <button class="phone-link" data-act="phone" hidden>用手機遙控</button>
+  </nav>
+  <section class="page" id="jade" aria-label="星瓊"></section>
+  <section class="page" id="teams" aria-label="隊伍"></section>
+  <section class="page" id="build" aria-label="養成"></section>
+  <section class="page" id="setup" aria-label="設定"></section>
+</main>
+<dialog id="phone-box" aria-labelledby="phone-title"></dialog>
+<dialog id="history-box" aria-labelledby="history-title">
+  <header><h2 id="history-title">最近紀錄</h2><button class="link" data-act="close-history">關閉</button></header>
+  <div id="history-body"></div><p id="history-error" role="status"></p>
+</dialog>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ELEMENT = {"物理":"#8b97a6","火":"#d9523c","冰":"#3f9fd0","雷":"#a25bd0","風":"#35a078","量子":"#5a5fd0","虛數":"#cfa01c"};
+const onPhone = () => S ? S.kind === "phone" : location.hostname === "127.0.0.1" && location.port !== "8720";
+const lost = () => onPhone() ? "畫面沒有回應" : "連不上電腦";
+let S = null, plan = null, jade = null, jadeStamp, planStamp, offline = false, shownStation = "", drawn = {};
+const store = { get(k){ try { return localStorage.getItem(k) } catch { return null } }, set(k,v){ try { localStorage.setItem(k,v) } catch {} } };
+
+/* ---------- 連線 ---------- */
+async function post(path, data = {}) {
+  try {
+    const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json","X-HSR":"1"}, body:JSON.stringify(data)});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(j.error || "沒有成功，再試一次"); return false; }
+    await refresh(); return true;
+  } catch { toast(lost()); return false; }
+}
+async function refresh() {
+  try {
+    const r = await fetch("/api/state");
+    if (r.status === 403) { location.reload(); return; }
+    S = await r.json(); offline = false;
+    if (S.plan !== planStamp || drawn.planKey !== planKey()) {
+      planStamp = S.plan; drawn.planKey = planKey();
+      plan = await (await fetch("/api/plan")).json();
+      drawn.teams = drawn.build = null;
+    }
+    const stamp = JSON.stringify([S.jade, S.settings.jade.skip]);
+    if (stamp !== jadeStamp) { jade = await (await fetch("/api/jade")).json(); jadeStamp = stamp; }
+  } catch { offline = true; }
+  draw();
+}
+const planKey = () => S ? JSON.stringify([S.settings.pinned, S.settings.banned, S.settings.weakness, S.settings.skins, S.job && S.job.state, S.env.code]) : "";
+let timer;
+async function loop() {
+  clearTimeout(timer);
+  await refresh();
+  timer = setTimeout(loop, document.hidden ? 15000 : busy() ? 1500 : 4000);
+}
+const busy = () => S && S.job && S.job.state === "running";
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loop(); });
+
+let toastTimer;
+/* 存好金鑰就試一次，原因寫在按鈕下面，不會一下就消失 */
+async function tryAI() {
+  const say = text => { const b = $("#aisay"); if (b) b.textContent = text; };
+  say("正在測試，最多等一分鐘…");
+  try {
+    const r = await fetch("/api/ai", {method:"POST", headers:{"Content-Type":"application/json","X-HSR":"1"}, body:"{}"});
+    const j = await r.json().catch(() => ({}));
+    say(r.ok ? "連得上，可以用了。" : "現在不能用：" + (j.error || "沒有回應，再試一次"));
+  } catch { say(lost()); }
+}
+function toast(text) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","alert"); document.body.append(t); }
+  t.textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 4200);
+}
+/* 內容沒變就不重畫，正在操作的欄位不會被打斷 */
+function put(id, html) {
+  const box = $("#" + id);
+  if (drawn[id] === html) return;
+  const open = new Set([...box.querySelectorAll("details[open][data-k]")].map(d => d.dataset.k));
+  const shut = new Set([...box.querySelectorAll("details:not([open])[data-k]")].map(d => d.dataset.k));
+  const focus = document.activeElement && box.contains(document.activeElement) && document.activeElement.dataset.f;
+  box.innerHTML = html; drawn[id] = html;
+  box.querySelectorAll("details[data-k]").forEach(d => { if (open.has(d.dataset.k)) d.open = true; else if (shut.has(d.dataset.k)) d.open = false; });
+  if (focus) box.querySelector(`[data-f="${CSS.escape(focus)}"]`)?.focus();
+}
+
+/* ---------- 運行 ---------- */
+function stations() {
+  const j = S.job; if (!j) return [];
+  const inner = j.progress && j.progress.steps.length > 1 ? j.progress.steps : null;
+  return j.steps.flatMap((s, i) => inner && i === j.inner ? inner : [s]);
+}
+const minutes = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} 分鐘` : `${Math.floor(m / 60)} 小時 ${m % 60} 分鐘`; };
+function sign() {
+  if (offline) return {state:"failed", now:lost(), note:onPhone() ? "把 App 從最近使用清掉，再打開一次。" : "確認電腦開著、調度台的視窗沒關，而且手機和電腦在同一個 Wi-Fi。"};
+  if (!S) return {state:"idle", now:"檢查中", note:""};
+  const j = S.job, list = stations();
+  if (j && j.state === "running") {
+    let at = list.findIndex(s => s.state === "running"); if (at < 0) at = Math.max(0, list.findIndex(s => s.state === "waiting"));
+    const s = list[at] || {name:j.title};
+    if (j.waiting) return {state:"running", now:"等你幫忙", prev:s.name, next:"接著跑", note:j.waiting};
+    const detail = j.note || (j.progress && j.progress.note) || "";
+    return {state:"running", now:s.name, prev:at > 0 ? list[at - 1].name : "", next:list[at + 1] ? list[at + 1].name : "終點",
+      note:[detail, Date.now() / 1000 - j.started < 60 ? "剛發車" : `已經跑了 ${minutes(Date.now() / 1000 - j.started)}`].filter(Boolean).join("，")};
+  }
+  if (S.env.code === "checking") return {state:"idle", now:"檢查中", note:onPhone() ? "正在準備文字辨識和遊戲。" : "正在確認三月七小助手和遊戲的狀態。"};
+  if (j && j.state === "failed") {
+    const at = Math.max(0, list.findIndex(s => s.state === "failed"));
+    return {state:"failed", now:list[at] ? list[at].name : j.title, prev:at > 0 ? list[at - 1].name : "", next:list[at + 1] ? list[at + 1].name : "", note:j.error};
+  }
+  if (S.env.code === "elsewhere") return {state:"running", now:S.env.active || "運行中", note:"三月七正在跑，是從別的地方啟動的。"};
+  if (S.env.code !== "ok") return {state:"idle", now:"還不能發車", note:""};
+  if (j && j.state === "done") return {state:"done", now:"到站", prev:j.title, note:`${j.title}跑完了，${j.ended - j.started < 60 ? "不到 1 分鐘" : "花了 " + minutes(j.ended - j.started)}。`};
+  if (j && j.state === "stopped") return {state:"idle", now:"待發車", prev:j.title, note:"剛才的已經停下來了。"};
+  return {state:"idle", now:"待發車", next:onPhone() ? "準備遊戲" : "日常準備", note:S.settings.schedule ? `每天 ${S.settings.schedule} 自動發車。` : "按下面的按鈕就會從頭跑到尾。"};
+}
+function drawSign() {
+  const v = sign(), box = $("#sign");
+  box.dataset.state = v.state;
+  for (const [id, text] of [["now", v.now], ["prev", v.prev], ["next", v.next], ["note", v.note]]) { const e = $("#sign-" + id); if (e.textContent !== (text || "")) e.textContent = text || ""; }
+  const key = v.now + v.state;
+  if (shownStation && shownStation !== key) { box.classList.remove("arrive"); void box.offsetWidth; box.classList.add("arrive"); }
+  shownStation = key;
+}
+function drawControls() {
+  if (!S) return;
+  const e = S.env, j = S.job, here = S.local, phone = onPhone(); let h = "";
+  if (offline) { put("controls", `<button class="go" data-act="retry">重新連線</button>`); return; }
+  if (busy()) {
+    if (j.waiting) h += `<button class="go" data-act="resume">好了，繼續</button><div class="row" style="margin-top:.6rem"><button class="btn grow" data-act="stop">停止</button></div><p class="tip">${phone ? "切回遊戲處理就好，完成後多半會自己接著跑。" : "在遊戲裡處理完，多半會自己接著跑。"}</p>`;
+    else {
+      const paused = j.note === "已暫停", own = !phone && j.inner === null || ["main","side","nonmain","grow","claims","events","chests","peek"].includes(j.task);
+      h += `<button class="go" data-kind="stop" data-act="stop">停止</button>`;
+      if (!phone && !own) h += `<div class="row" style="margin-top:.6rem"><button class="btn grow" data-act="${paused ? "resume" : "pause"}">${paused ? "繼續" : "暫停"}</button></div>`;
+      h += `<p class="tip">${phone ? "手機要停在遊戲畫面，先不要碰螢幕。你碰了它會先停下來讓你用，放開 4 秒再接著跑；切到別的 App 也會等你切回來。" : here ? "跑的時候先不要動滑鼠和鍵盤。主線、支線、強化、活動和寶箱可以按 F10 停止，動了滑鼠也會先停下來讓你用。" : "電腦那邊不要動滑鼠和鍵盤，手機可以照常用。"}</p>`;
+    }
+  } else if (phone && e.code === "hands") {
+    h += `<div class="ask"><p><b>先打開無障礙功能</b>，App 才看得到遊戲畫面、也才能幫你點。</p>${e.waiting ? `<p style="margin-top:.5rem">開關是開著的，但沒有連上。把它關掉再打開一次就好。</p>` : `<ol><li>按下面的按鈕，找到「已安裝的應用程式」或「已下載的 App」</li><li>點「星鐵調度台」，把開關打開並允許</li><li>回到這裡</li></ol>`}
+      <div class="row"><button class="btn" data-act="sys" data-v="hands">打開無障礙設定</button></div>
+      <details data-k="blocked"><summary>開關是灰的、打不開</summary><p>Android 13 以後，不是從 Play 商店裝的 App 要多一步：</p><ol><li>按下面的按鈕打開 App 資訊</li><li>按右上角的「⋮」，選「允許受限制的設定」</li><li>再回去打開無障礙開關</li></ol><p style="margin-top:.5rem">右上角沒有「⋮」的話，先去點一次灰色的開關，再回來看。</p><div class="row"><button class="btn" data-act="sys" data-v="app">打開 App 資訊</button></div></details></div>`;
+  } else if (phone && e.code === "nogame") {
+    h += `<div class="ask"><p>這支手機上找不到《崩壞：星穹鐵道》。先安裝並登入一次，再回來這裡。雲遊戲也可以。</p></div>`;
+  } else if (e.code === "missing") {
+    h += `<div class="ask"><p>${here ? "這台電腦" : "電腦上"}還沒裝「三月七小助手」。日常、體力和高難由它來打，調度台負責決定養誰、怎麼配隊、刷什麼，並自己跑主線、支線和強化。</p>` +
+      (here ? `<div class="row"><button class="btn" data-act="install">下載並安裝官方最新版</button></div><div class="row"><input class="grow" type="text" data-f="path" id="path" placeholder="已經裝了就貼上資料夾位置" aria-label="三月七的資料夾位置"><button class="btn" data-act="path">使用</button></div>` : `<p>到電腦上的調度台按「下載並安裝官方最新版」。</p>`) + `</div>`;
+  } else if (e.code === "consent") {
+    h += `<div class="ask"><p>先在電腦上打開三月七，自己讀完免責聲明並按同意，裡面寫了使用自動化工具的帳號風險。按完回來這裡就能發車。</p>${here ? `<div class="row"><button class="btn" data-act="open">打開三月七</button></div>` : ""}</div>`;
+  } else if (e.code === "game") {
+    h += `<div class="ask"><p>三月七找不到遊戲。打開三月七，在「設定 → 遊戲與啟動」選遊戲資料夾裡的 StarRail.exe。</p>${here ? `<div class="row"><button class="btn" data-act="open">打開三月七</button></div>` : ""}</div>`;
+  } else if (e.code === "broken") {
+    h += `<div class="trouble"><p>${esc(e.text)}</p>${here ? `<div class="row"><button class="btn" data-act="open">打開三月七</button></div>` : ""}</div>`;
+  } else if (e.code === "elsewhere") {
+    h += `<button class="go" data-kind="stop" data-act="stop">停止它</button>`;
+  } else if (e.code === "ok") {
+    if (needHero()) h += askHero();
+    h += `<button class="go" data-act="all">${j && j.state === "failed" ? "再跑一次" : "開始全自動"}</button>`;
+    h += `<p class="tip">${S.plan ? "重新排隊伍和體力，再把「設定」裡打開的項目跑一遍。" : "第一次會先讀取你的所有角色，角色越多等越久，讀完才開始跑。"}${phone ? "按下去會切到遊戲，左下角有小牌子可以停止。" : e.uac ? (here ? "開跑時電腦會跳出權限視窗，按「是」。" : "開跑時電腦會跳出權限視窗，要有人在電腦前按「是」；想直接從手機開跑，先在三月七的「設定 → 高級」打開「免 UAC 執行」，那裡會說明風險。") : ""}</p>`;
+  }
+  h = fallen() + h;
+  if (j && !busy() && j.hints.length) h += `<div class="ask">${j.hints.map(t => `<p>${esc(t)}</p>`).join("")}</div>`;
+  if (j && !busy() && j.report) h += phone
+    ? `<div class="ask"><p>${j.state === "failed" ? "這次卡住的畫面和過程" : "這次的畫面和過程"}已經存到手機，不用另外錄影。請先預覽摘要，勿公開含 UID 或個人資料的完整檔。</p><div class="row"><button class="btn" data-act="preview-report" data-v="${esc(j.report)}">分享這份紀錄</button></div></div>`
+    : `<div class="ask"><p>這次的執行紀錄已儲存。完整檔可能含遊戲截圖及 UID。</p>${here ? '<div class="row"><button class="btn" data-act="reports">打開紀錄資料夾</button></div>' : ""}</div>`;
+  if (j && j.shot && j.state === "failed") h += `<img class="shot" src="/api/shot?${esc(j.id)}" alt="出錯時的遊戲畫面">`;
+  put("controls", h);
+}
+/* 手機版跑到一半 App 整個被關掉：說清楚原因，讓玩家決定要不要接著跑 */
+function fallen() {
+  const f = S.fell; if (!f) return "";
+  const share = f.report ? `<button class="btn" data-act="preview-report" data-v="${esc(f.report)}">分享這份紀錄</button>` : "";
+  if (busy()) return `<div class="ask"><p>剛才${esc(f.why)}，已經自己從停掉的地方接著跑。</p><div class="row">${share}</div></div>`;
+  return `<div class="ask"><p><b>「${esc(f.title)}」跑到一半停掉了</b></p><p>${esc(f.why)}。已經做好的都有存起來，可以從停掉的地方接著跑。</p><div class="row"><button class="btn grow" data-act="again">接著跑</button><button class="btn" data-act="forget">不用了</button></div><div class="row">${share}</div></div>`;
+}
+const needHero = () => !onPhone() && plan && plan.trailblazer && !S.settings.trailblazer;
+const askHero = () => `<div class="ask"><p>隊伍裡有開拓者。你的開拓者是哪一位？三月七要靠頭像找人。</p><div class="row"><button class="btn grow" data-act="hero" data-v="caelus">穹（男）</button><button class="btn grow" data-act="hero" data-v="stelle">星（女）</button></div></div>`;
+function drawRoute() {
+  const list = S && S.job && !offline ? stations() : [], box = $("#route");
+  box.hidden = !list.length;
+  const word = {failed:"沒成功", skipped:"這次不用跑", stopped:"停在這裡", interrupted:"停在這裡"};
+  put("route", list.map(s => `<li data-s="${esc(s.state)}"><b>${esc(s.name)}</b><small>${esc(s.state === "running" ? (S.job.note || (S.job.progress && S.job.progress.note) || "進行中") : word[s.state] || "")}</small></li>`).join(""));
+}
+function drawMore() {
+  if (!S || offline) return;
+  const off = busy() || S.env.code !== "ok" ? "disabled" : "", own = busy() || onPhone() && S.env.code !== "ok" ? "disabled" : "";
+  const act = (id, name, note, dis = own) => `<li><span><b>${name}</b><small>${note}</small></span><button class="btn" data-act="start" data-v="${id}" ${dis}>開始</button></li>`;
+  put("more", `
+  <section><h3>劇情與強化</h3><ul class="acts">
+  ${act("main", "主線", "追蹤、傳送、走路、對話、開自動戰鬥，一個任務接一個。遇到機關" + (S.settings.ai.on && S.settings.ai.has_key ? "先問 AI，不行才請你來" : "會停下來請你解，解完自己接著跑"))}
+  ${act("side", "支線", "冒險任務、同行任務")}
+  ${act("nonmain", "支線與續聞", "只選冒險任務、同行任務、開拓續聞。辨認不出任務時會停下重選。")}
+  ${act("grow", "強化角色", plan ? `照養成順序升等級、光錐、行跡，再套用遊戲推薦的遺器` : "要先讀取角色，才知道先養誰", plan ? own : "disabled")}</ul></section>
+  <section><h3>單獨跑一種</h3><div class="row" style="margin-top:.5rem"><select class="grow" id="single" data-f="single" aria-label="玩法">${S.tasks.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select><button class="btn" data-act="single" ${off}>開始</button></div></section>
+  <section><h3>角色資料</h3><p class="tip" style="margin:.25rem 0 .75rem">${plan && plan.exported_at ? `上次讀取：${esc(plan.exported_at)}，共 ${plan.cards.length} 名。` : plan && plan.half ? `上次讀到一半就停了，先存了 ${plan.cards.length} 名。` : "還沒讀取過。"}${plan && plan.half ? "再讀一次會從頭讀完，讀的時候先不要碰螢幕。" : "抽到新角色或換了遺器之後再讀一次。"}</p><button class="btn" data-act="start" data-v="export" ${off}>讀取角色</button></section>
+  ${onPhone() ? '<section class="row"><h3 class="grow">最近紀錄</h3><button class="btn" data-act="history">查看與分享</button></section>' : ""}
+  <details data-k="log"><summary>執行紀錄</summary><div class="log" id="log"></div></details>`);
+  const log = $("#log"); const text = S.log.lines.join("\n") || "還沒有紀錄。";
+  if (log && log.textContent !== text) { const end = log.scrollHeight - log.scrollTop - log.clientHeight < 40; log.textContent = text; if (end) log.scrollTop = log.scrollHeight; }
+}
+
+/* ---------- 星瓊 ---------- */
+const JADE = [["claims","領星瓊","兌換碼、成就、行動摘要、開拓歷程、簽到、活動頁的獎勵和角色試用"],["events","玩活動","限時活動先玩，再照划算的順序玩常時傳略"],["chests","開寶箱","照官方互動地圖排路線，一個一個走過去開"]];
+const sum = list => list.reduce((n, c) => n + c.left, 0), total = list => sum(list).toLocaleString();
+const until = d => d == null ? "" : d >= 1 ? `還有 ${Math.floor(d)} 天` : `再 ${Math.max(1, Math.round(d * 24))} 小時就結束`;
+const needAI = () => !(S.settings.ai.on && S.settings.ai.has_key);
+function drawJade() {
+  if (!S || !jade) return;
+  const off = busy() || onPhone() && S.env.code !== "ok" ? "disabled" : "", cards = [...jade.cards].sort((a, b) => b.left / (b.hours || 4) - a.left / (a.hours || 4));
+  const open = cards.filter(c => c.state !== "locked"), shut = cards.filter(c => c.state === "locked"), far = S.settings.jade.long ? [] : open.filter(c => !c.hours), near = open.filter(c => !far.includes(c));
+  const timed = jade.timed || [], now = timed.filter(c => c.state !== "locked" && c.unit === "星瓊"), passes = timed.filter(c => c.state !== "locked" && c.unit !== "星瓊"), soon = timed.filter(c => c.state === "locked");
+  const start = (id, name, text) => `<li><span><b>${name}</b><small>${text}</small></span><button class="btn" data-act="start" data-v="${id}" ${off}>開始</button></li>`;
+  let h = jade.read_at ? `<h2>活動還能拿</h2><p class="sum">${total([...open, ...now])}<small>星瓊</small></p><p class="lead">${esc(jade.read_at)} 看的清單。${now.length ? `限時活動 ${total(now)}，常時傳略 ${total(open)}。` : ""}${far.length ? `其中 ${total(far)} 在${far.map(c => esc(c.title.split(/[·・•]/)[0])).join("、")}，${onPhone() ? "這些長期玩法預設不玩" : "差分宇宙和貨幣戰爭由三月七打"}。` : ""}${shut.length ? `另外 ${total(shut)} 要先解鎖。` : ""}${jade.areas ? `寶箱跑過 ${jade.areas} 個地區。` : ""}</p>`
+    : `<h2>還能拿多少星瓊</h2><p class="lead">先讀一次遊戲裡的活動清單，這裡會列出限時活動和常時傳略各剩多少、什麼時候結束。只看不玩，大約兩分鐘。</p>`;
+  h += `<div class="row" style="margin-top:.75rem"><button class="btn" data-act="start" data-v="peek" ${off}>${jade.read_at ? "重新讀清單" : "讀清單"}</button></div>`;
+  h += `<section class="group"><h3>自動拿</h3><ul class="acts">${JADE.map(([id, n, t]) => start(id, n, t)).join("")}</ul></section>`;
+  if (needAI()) h += `<div class="ask"><p>${near.length ? `沒有 AI 的話，會自己跑的是戰鬥和劇情類，共 ${near.filter(c => !c.game).length} 個、${total(near.filter(c => !c.game))} 星瓊。其他 ${near.filter(c => c.game).length} 個是小遊戲，` : "戰鬥和劇情類的活動可以自己跑。小遊戲"}每個玩法都不一樣，要有 AI 看著畫面玩，或輪到時由你來玩。</p><div class="row"><button class="btn" data-go="setup">到設定填 AI 金鑰</button></div></div>`;
+  if (now.length || passes.length) h += `<section class="group"><h3>限時活動</h3><div class="times">${now.map(c => `<label class="switch${c.skip ? " off" : ""}"><span><b>${esc(c.title)}</b><small>${esc([until(c.days), c.left < c.full ? `拿了 ${c.full - c.left}` : "", c.why].filter(Boolean).join("，"))}</small></span><span class="num" style="flex:none">${c.left}</span><input type="checkbox" role="switch" data-skip="${esc(c.title)}" data-f="skip${esc(c.title)}" aria-label="要玩${esc(c.title)}" ${c.skip ? "" : "checked"}></label>`).join("")}</div>${passes.map(c => `<p class="tip">${esc(c.title)}：還有 ${c.left} 張${esc(c.unit)}${c.days == null ? "" : "，" + until(c.days)}。由「領星瓊」順便領。</p>`).join("")}</section>`;
+  if (soon.length) h += `<p class="tip">還沒開始：${soon.map(c => `${esc(c.title)}（${c.left}）`).join("、")}</p>`;
+  if (near.length) h += `<section class="group"><h3>${now.length ? "常時傳略" : "要玩的活動"}</h3><div class="times">${near.map(c => `<label class="switch${c.skip ? " off" : ""}"><span><b>${esc(c.title)}</b><small>${esc([c.game ? "小遊戲" : c.kinds.join("、"), c.hours ? `約 ${c.hours} 小時` : "長期玩法", c.why].filter(Boolean).join("，"))}</small></span><span class="num" style="flex:none">${c.left}</span><input type="checkbox" role="switch" data-skip="${esc(c.title)}" data-f="skip${esc(c.title)}" aria-label="要玩${esc(c.title)}" ${c.skip ? "" : "checked"}></label>`).join("")}</div></section>`;
+  if (shut.length) h += `<p class="tip">還沒解鎖：${shut.map(c => `${esc(c.title)}（${c.left}）`).join("、")}</p>`;
+  if (jade.log.length) h += `<section class="group"><h3>最近拿到</h3><ul class="got">${jade.log.map(l => `<li><b>${esc(l.what)}</b><span class="num">${l.jade ? "+" + l.jade : esc(l.at)}</span><small>${esc([l.jade ? l.at : "", l.more].filter(Boolean).join("，"))}</small></li>`).join("")}</ul></section>`;
+  put("jade", h);
+}
+
+/* ---------- 隊伍 ---------- */
+const face = m => `<span class="face" style="--e:${ELEMENT[m.element]}" data-a="${esc(m.id)}" aria-hidden="true">${esc(m.name[0])}</span>`;
+function blank(title, text) {
+  const can = S && S.env.code === "ok" && !busy();
+  return `<div class="empty"><h2>${title}</h2><p>${text}</p>${S && S.env.code === "ok" ? `<button class="btn" data-act="start" data-v="export" ${can ? "" : "disabled"}>讀取角色</button>` : `<button class="btn" data-go="run">看看還缺什麼</button>`}</div>`;
+}
+function drawTeams() {
+  if (!S) return;
+  if (!plan) { put("teams", blank("還沒有隊伍", "讀取角色之後，這裡會依你現有的角色和練度，排好混沌回憶、虛構敘事、末日幻影各兩隊。")); return; }
+  let h = `<h2>高難隊伍</h2><p class="lead">從你現有的角色裡挑，兩隊不重複。練度越高、越合的組合越優先。</p>`;
+  if (needHero()) h += askHero();
+  const missing = [...plan.failed, ...plan.unknown];
+  if (missing.length) h += `<div class="ask"><p>這幾位沒讀到，先沒有排進去：${esc(missing.join("、"))}</p></div>`;
+  for (const m of plan.modes) {
+    const on = S.settings.modes[m.mode];
+    h += `<section class="mode"><header><h3>${esc(m.title)}</h3><p>${!on ? "在設定裡關著，不會打" : m.ready ? (onPhone() ? "每週打一輪，開打前請你照這裡排隊伍" : "會自動打") : "練度還不夠，先不打"}</p></header>`;
+    h += m.teams.map((t, i) => `<div class="train"><h4>${i ? "下半" : "上半"}，平均練度 <span class="num">${t.ready}</span></h4><div class="cars">${t.members.map(c =>
+      `<div class="car">${face(c)}<b>${esc(c.name)}</b><small>${esc(c.role)}</small><div class="gauge" role="img" aria-label="練度 ${c.score}"><i style="width:${c.score}%"></i></div></div>`).join("")}</div>${t.wish.length ? `<p class="wish">之後抽到${esc(t.wish.join("或"))}會更強。</p>` : ""}</div>`).join("") || `<p class="lead">能當主力的角色還不夠。</p>`;
+    h += `</section>`;
+  }
+  h += `<details class="weak" data-k="weak"><summary>填本期弱點，配隊會更準</summary><p class="lead">遊戲裡每一關都會寫推薦屬性，照著點就好。換期時記得改。</p>${plan.modes.map(m => [0, 1].map(i =>
+    `<fieldset><legend>${esc(m.title)}${i ? "下半" : "上半"}</legend><div class="chips">${S.elements.map(e => `<label><input type="checkbox" data-w="${m.mode}" data-i="${i}" value="${esc(e.id)}" data-f="w${m.mode}${i}${esc(e.id)}" ${S.settings.weakness[m.mode][i].includes(e.id) ? "checked" : ""}><span>${esc(e.name)}</span></label>`).join("")}</div></fieldset>`).join("")).join("")}</details>`;
+  put("teams", h);
+}
+
+/* ---------- 養成 ---------- */
+function card(c) {
+  const pin = S.settings.pinned.includes(c.id), ban = S.settings.banned.includes(c.id), d = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+  const brief = c.gaps.length ? c.gaps[0] + (c.gaps.length > 1 ? `，還有 ${c.gaps.length - 1} 項` : "") : "沒有明顯缺口";
+  return `<details class="hero" data-k="h${c.id}"><summary>${face(c)}<span><b>${esc(c.name)}</b><small>${esc(brief)}</small></span><span class="num" aria-label="練度">${c.score}</span></summary><div class="body">
+  ${c.gaps.length ? `<ul class="todo">${c.gaps.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+  <dl>${d("定位", `${esc(c.path)}，${esc(c.element)}，${esc(c.role)}`)}${d("遺器", c.sets.map(esc).join("<br>") + (c.generic ? "<br>這位沒有專屬推薦，穿通用輔助套就好" : ""))}${d("位面", c.planars.map(esc).join("<br>"))}${d("主詞條", c.mains.map(m => `${esc(m.slot)}：${esc(m.stats)}`).join("<br>"))}${d("副詞條", c.subs.map(esc).join("，再來是"))}${d("光錐", c.cones.map(esc).join("、") + (c.cones4.length ? `<br>沒有的話用四星：${c.cones4.map(esc).join("、")}` : ""))}</dl>
+  ${c.skins.length ? `<div class="row"><label for="skin${c.id}">遊戲裡穿的造型</label><select id="skin${c.id}" data-skin="${c.id}" data-f="skin${c.id}"><option value="">原本的</option>${c.skins.map(k => `<option value="${esc(k.key)}" ${S.settings.skins[c.id] === k.key ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></div>` : ""}
+  <div class="row"><button class="btn" data-act="pin" data-v="${c.id}" aria-pressed="${pin}">${pin ? "取消優先" : "優先養"}</button><button class="btn" data-act="ban" data-v="${c.id}" aria-pressed="${ban}">${ban ? "恢復使用" : "不要用這位"}</button></div></div></details>`;
+}
+function drawBuild() {
+  if (!S) return;
+  if (!plan) { put("build", blank("還沒有養成建議", "讀取角色之後，這裡會列出先養誰、缺什麼、遺器和光錐怎麼配，並排好體力要刷哪裡。")); return; }
+  const f = plan.farm; let h = `<h2>體力刷這些</h2>`;
+  if (S.settings.farm === "target" && !onPhone()) h += `<p class="lead">照你在遊戲裡設的培養目標刷。建議把目標設成：${esc(plan.cards[0] ? plan.cards[0].name : "")}</p>`;
+  else h += `<p class="lead">由上往下刷，次數是估計值。素材刷完，剩下的體力${onPhone() ? "輪流刷遺器和飾品，有沉浸器就先拿來刷飾品" : "都拿去刷遺器"}。</p>`;
+  h += `<ul class="farm">`;
+  if (f.echo && S.settings.modes.echo) h += `<li><b>歷戰餘響　${esc(f.echo.domain)}</b><span class="num">每週 3 次</span><small>${esc(f.echo.why)}的行跡</small></li>`;
+  if (S.settings.farm !== "target" || onPhone()) h += f.plan.map(p => `<li><b>${esc(p.kind)}　${esc(p.domain)}</b><span class="num">${p.runs} 次</span><small>${esc(p.why)}</small></li>`).join("");
+  h += f.rest.map(p => `<li><b>${esc(p.kind)}　${esc(p.domain)}</b><span>${esc(p.how)}</span><small>${esc(p.why)}</small></li>`).join("") + `</ul>`;
+  if (f.waiting.length) h += `<div class="ask"><p>素材應該夠了，可以按「強化角色」：${esc(f.waiting.join("、"))}。</p></div>`;
+  const now = plan.cards.filter(c => c.reason !== "之後"), later = plan.cards.filter(c => c.reason === "之後");
+  if (plan.half) h += `<div class="ask"><p>上次讀角色讀到一半就停了。還沒讀到的光錐、行跡先當作中等，再讀一次會排得更準。</p><div class="row"><button class="btn" data-act="start" data-v="export" ${busy() || S.env.code !== "ok" ? "disabled" : ""}>讀取角色</button></div></div>`;
+  h += `<section class="group"><h3>先養隊伍裡的 ${now.length} 位</h3>${now.map(card).join("")}</section>`;
+  if (later.length) h += `<section class="group"><h3>再來養其他 ${later.length} 位</h3>${later.map(card).join("")}</section>`;
+  if (S.settings.banned.length) h += `<p class="tip">有 ${S.settings.banned.length} 位設成不要用，<button class="link" data-act="unban">全部恢復</button></p>`;
+  put("build", h);
+}
+
+/* ---------- 設定 ---------- */
+const MODES = [["daily","每日實訓","領獎勵、委託、郵件也包含在內"],["grow","強化角色","升等級、光錐、行跡，套用推薦遺器"],["power","清體力","",0,"素材、遺器和飾品提取"],["echo","歷戰餘響","每週 3 次，先於其他體力"],["currencywars","貨幣戰爭","每週積分",0,"每週積分打到滿。自己買角色、選光環，一場要打很久"],["divergent","差分宇宙","每週積分",1],["moc","混沌回憶","",0,"每週一輪，開打前請你排隊伍；還沒解鎖就先打「回憶」"],["pf","虛構敘事","",0,"每週一輪，開打前請你排隊伍"],["as","末日幻影","",0,"每週一輪，開打前請你排隊伍"],["claims","領星瓊","兌換碼、成就、簽到、活動頁獎勵、角色試用"],["events","活動","常時傳略，照每小時能拿多少排順序"],["chests","開寶箱","跑圖找戰利品"],["fight","鋤大地","要跑很久。第一次會下載外部工具，各地圖的傳送點要先開完",0,"照官方互動地圖找敵人，一群一群打，每天可以打一輪，要跑很久"],["side","支線","放在日常之後"],["main","主線","放在最後，會一直跑到沒有任務或需要你幫忙"]];
+const GROW = [["level","等級","用快速升級，缺素材就停"],["cone","光錐",""],["trace","行跡","普攻到 5，其他到 8；再往上要稀有素材，留給你決定"],["relic","套用推薦遺器","用遊戲內建的智慧裝配，不會拿別的角色身上的"],["enhance","強化身上的遺器","會吃掉背包裡其他遺器當素材，收不回來，先鎖好要留的再打開"]];
+const spans = (now, list) => [...new Set([...list, now])].sort((a, b) => a - b).map(m => `<option value="${m}" ${m === now ? "selected" : ""}>${m < 60 ? m + " 分鐘" : m / 60 + " 小時"}</option>`).join("");
+function drawSetup() {
+  if (!S) return;
+  const s = S.settings, here = S.local, phone = onPhone(), ai = s.ai;
+  const sw = (key, name, note, on) => `<label class="switch"><span>${name}${note ? `<small>${note}</small>` : ""}</span><input type="checkbox" role="switch" data-set="${key}" data-f="${key}" ${on ? "checked" : ""}></label>`;
+  const part = (title, body) => `<section class="set"><h3>${title}</h3>${body}</section>`;
+  put("setup", `<h2>全自動要跑哪些</h2><section class="set" style="margin-top:.5rem">${MODES.filter(m => !phone || !m[3]).map(([k, n, t, , p]) => sw("modes." + k, n, phone && p || t, s.modes[k])).join("")}</section>
+  ${part(phone ? "活動、寶箱、鋤大地和貨幣戰爭" : "活動和寶箱", `<div class="field"><label class="name" for="evmin">活動一次最多玩多久</label><select id="evmin" data-set="jade.event_minutes" data-f="evmin">${spans(s.jade.event_minutes, [30,60,120,240,480])}</select><label class="name" for="chmin">寶箱一次最多跑多久</label><select id="chmin" data-set="jade.chest_minutes" data-f="chmin">${spans(s.jade.chest_minutes, [30,60,120,240])}</select>${phone ? `<label class="name" for="fimin">鋤大地一次最多跑多久</label><select id="fimin" data-set="jade.fight_minutes" data-f="fimin">${spans(s.jade.fight_minutes, [30,60,120,240])}</select><label class="name" for="warmin">貨幣戰爭一次最多打多久</label><select id="warmin" data-set="jade.war_minutes" data-f="warmin">${spans(s.jade.war_minutes, [30,60,90,120,240])}</select>` : ""}</div>${sw("jade.deep", "小道具標不出來的寶箱也找", "普通戰利品開完後，再把整區走一遍找豐厚和貴重的，比較花時間", s.jade.deep)}${sw("jade.long", "也試長期玩法", phone ? "模擬宇宙、差分宇宙。要有 AI，很花時間和費用，成功率不高" : "模擬宇宙這類。要有 AI，很花時間和費用；差分宇宙和貨幣戰爭本來就由三月七打", s.jade.long)}`)}
+  ${part("主線和支線", sw("story.skip", "跳過劇情", "開啟時通常用遊戲預設的選擇。「支線與續聞」讀到分支警告時會停下來。關掉時逐句前進，仍會自動選對話。", s.story.skip))}
+  ${phone ? part("讀取角色", sw("read.relics", "每個人的遺器都細讀", "關掉的話只細讀隊伍會用到的人，其他人會跳過，比較快", s.read.relics) + sw("read.quick", "只重讀有變的人", "等級、數值和光錐都跟上次一樣的人，直接沿用上次的資料。覺得資料不對時關掉，會整個重讀", s.read.quick)) : ""}
+  ${part("強化角色", `<div class="field"><div class="row"><select class="grow" data-set="grow.scope" data-f="scope" aria-label="要強化誰"><option value="team" ${s.grow.scope === "team" ? "selected" : ""}>只養隊伍裡的和設成優先的</option><option value="all" ${s.grow.scope === "all" ? "selected" : ""}>照順序養所有角色</option></select></div></div>${GROW.map(([k, n, t]) => sw("grow." + k, n, t, s.grow[k])).join("")}`)}
+  ${phone || here ? part("請 AI 看畫面", `<p>不填也能用，遇到機關和小遊戲會停下來等你。填了之後，會把那時的遊戲畫面傳給你選的 AI，照它說的一步步操作，費用從你的 AI 帳號扣。</p>${sw("ai.on", "卡住、機關和小遊戲先問 AI", ai.has_key ? "" : "要先填金鑰", ai.on)}<div class="field"><label class="name" for="aikey">API 金鑰</label><input type="password" id="aikey" data-ai="key" data-f="aikey" autocomplete="off" placeholder="${ai.has_key ? "已經存好，要換再填" : "只存在這" + (phone ? "支手機" : "台電腦")}"><small style="margin-top:.35rem">Claude 的訂閱和 API 是分開的，金鑰要到 Claude Console 申請。</small><label class="name" for="aimodel">模型</label><input type="text" id="aimodel" data-ai="model" data-f="aimodel" value="${esc(ai.model)}" autocomplete="off"><label class="name" for="aiurl">網址</label><input type="url" id="aiurl" data-ai="url" data-f="aiurl" value="${esc(ai.url)}" placeholder="用 Claude 就留空；其他家填 OpenAI 相容的網址" autocomplete="off"><label class="name" for="ailimit">跑一次最多問幾次</label><select id="ailimit" data-set="ai.limit" data-f="ailimit">${[...new Set([100,200,400,800,1600,ai.limit])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === ai.limit ? "selected" : ""}>${n} 次</option>`).join("")}</select><small style="margin-top:.35rem">每問一次會傳一張圖，大約 3 千個 token。</small><div class="row"><button class="btn" data-act="ai">儲存</button>${ai.has_key ? `<button class="btn" data-act="tryai">測試</button><button class="btn" data-act="noai">刪掉金鑰</button>` : ""}</div><small id="aisay" role="status" style="margin-top:.5rem"></small></div>`) : ""}
+  ${part("每天自動發車", `<div class="field"><small>${phone ? "時間到了會倒數 15 秒再開始，按小牌子上的「停止」就取消。手機要充電，無障礙功能要開著。手機有設密碼或指紋的話，程式不能幫你解鎖，會把螢幕叫醒等你 30 分鐘，沒有解鎖今天就不跑。" : "電腦要開著、不能鎖定螢幕，調度台的視窗也要開著。"}</small><div class="row"><input type="time" data-f="time" id="time" value="${esc(s.schedule || "04:30")}" aria-label="發車時間"><button class="btn" data-act="schedule">${s.schedule ? "改成這個時間" : "打開"}</button>${s.schedule ? `<button class="btn" data-act="unschedule">關閉</button>` : ""}</div></div>`)}
+  ${phone ? "" : part("養成素材怎麼刷", `<div class="field"><div class="row"><select class="grow" data-set="farm" data-f="farm" aria-label="養成素材怎麼刷"><option value="auto" ${s.farm === "auto" ? "selected" : ""}>自動排（不用進遊戲設定）</option><option value="target" ${s.farm === "target" ? "selected" : ""}>照遊戲裡的培養目標</option></select></div><small style="margin-top:.5rem">自動排看不到背包，次數用估的。培養目標會扣掉背包已有的，比較準，但每換一個角色要自己在遊戲裡設一次。</small></div>`)}
+  ${phone ? "" : part("開拓者", `<div class="field"><div class="chips">${[["caelus","穹（男）"],["stelle","星（女）"]].map(([v, n]) => `<label><input type="radio" name="hero" data-set="trailblazer" data-f="hero${v}" value="${v}" ${s.trailblazer === v ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>`)}
+  ${part("攻略資料", `<div class="field"><small>${S.guide.count} 名角色，遊戲 ${esc(S.guide.game)} 版，整理於 ${esc(S.guide.built_at)}。每次改版後更新一次。來源是 Fribbels 的遺器最佳化工具與 StarRailRes。</small><div class="row"><button class="btn" data-act="start" data-v="guide" ${busy() ? "disabled" : ""}>更新攻略</button></div></div>`)}
+  ${here ? part("用手機遙控這台電腦", `${sw("phone", "讓手機連進來", "同一個 Wi-Fi、掃過 QR Code 的手機才進得來", s.phone)}<div class="row" style="margin-top:.75rem"><button class="btn" data-act="phone">顯示 QR Code</button></div>`) : ""}
+  ${phone ? "" : part("三月七小助手", `<div class="field"><small>${S.env.version ? `版本 ${esc(S.env.version)}` : "還沒連上"}${S.env.folder ? `，位置 ${esc(S.env.folder)}` : ""}</small><div class="row">${here && S.env.version ? `<button class="btn" data-act="open">打開三月七</button>` : ""}<button class="btn" data-act="restore" ${S.can_restore && !busy() ? "" : "disabled"}>還原三月七原本的設定</button></div><small style="margin-top:.5rem">調度台會改它的隊伍、體力計畫和玩法開關。還原只會改回這幾項，你自己改過的其他設定不動。</small></div>`)}
+  ${part("下載與更新", `<div class="downloads"><small>${phone ? "Android · arm64" : "Windows · x64"}　${esc(S.app)} 測試版</small>
+    <a href="https://github.com/RokShaz/-/releases" rel="noreferrer">GitHub 下載 · ${phone ? "Android APK" : "Windows ZIP"}</a>
+    ${here || phone ? '<div><button class="btn" data-act="updates">檢查版本</button></div><small id="update-result" role="status">MirrorChyan 尚未接入，請使用 GitHub。</small>' : ""}</div>`)}
+  <p class="tip" style="margin-top:1.75rem">版本 ${esc(S.app)}。以 AGPL-3.0 授權，用到的作品與授權列在${phone ? "GitHub 原始碼的" : ""} licenses 資料夾。</p>`);
+}
+
+/* ---------- 畫面 ---------- */
+function drawQueue() {
+  if (!S) return;
+  $("#platform").textContent = (onPhone() ? "Android" : "Windows") + " · " + S.app;
+  const tasks = MODES.filter(([key,,,pc]) => (!onPhone() || !pc) && S.settings.modes[key]);
+  $("#queue").hidden = busy() || offline;
+  put("queue", `<div class="queue-head"><b>全自動任務</b><small>已選 ${tasks.length} 項</small><button class="link" data-go="setup">編輯任務</button></div>
+    <div class="queue-list">${tasks.map(([,name]) => `<span>${esc(name)}</span>`).join("") || "請先到設定勾選任務"}</div>`);
+}
+function draw() {
+  drawQueue();
+  drawSign(); drawControls(); drawRoute(); drawMore(); drawJade(); drawTeams(); drawBuild(); drawSetup();
+  $(".phone-link").hidden = !(S && S.local);
+  document.querySelectorAll(".face[data-a]").forEach(load);
+}
+const faces = {};
+function load(span) {
+  const id = span.dataset.a; if (!S.env.version || faces[id] === false) return;
+  const key = id + (S.settings.skins[id] || "") + (id.startsWith("80") ? S.settings.trailblazer : "");
+  const show = () => { const img = new Image(); img.className = "face"; img.alt = ""; img.style.cssText = span.style.cssText; img.src = faces[key]; span.replaceWith(img); };
+  if (faces[key]) return show();
+  const probe = new Image(); probe.onload = () => { faces[key] = probe.src; if (span.isConnected) show(); }; probe.onerror = () => { faces[id] = false; }; probe.src = `/avatar/${encodeURIComponent(id)}?${encodeURIComponent(key)}`;
+}
+function go(page) {
+  $(".shell").dataset.page = page; store.set("page", page);
+  const wide = matchMedia("(min-width:60rem)").matches;
+  document.querySelectorAll(".tabs [data-go]").forEach(b => b.dataset.go === (wide && page === "run" ? "jade" : page) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  scrollTo(0, 0);
+}
+/* 最近的手機紀錄不隨主畫面輪詢。只有開啟預覽才讀取所選檔案的摘要。 */
+let historyRequest = 0, selectedReport = null, sharingReport = false;
+const historyBox = $("#history-box");
+function historyPage(title, html) {
+  $("#history-title").textContent = title;
+  $("#history-error").textContent = "";
+  $("#history-body").innerHTML = html;
+  historyBox.scrollTop = 0;
+  if (!historyBox.open) historyBox.showModal();
+}
+function historySize(bytes) {
+  return bytes < 1048576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+async function showHistory(name) {
+  const ticket = ++historyRequest;
+  selectedReport = null;
+  historyPage(name ? "摘要預覽" : "最近紀錄", '<p role="status">正在讀取…</p>');
+  try {
+    const r = await fetch(name ? "/api/report?name=" + encodeURIComponent(name) : "/api/reports");
+    const data = await r.json();
+    if (ticket !== historyRequest || !historyBox.open) return;
+    if (!r.ok) throw new Error(data.error || "無法讀取這份紀錄");
+    if (name) {
+      selectedReport = data;
+      return previewReport();
+    }
+    const list = data.reports.map(item => `<button class="history-entry" data-act="preview-report" data-v="${esc(item.name)}"><span><b>${esc(item.kind)}</b><small>${esc(item.date)} · ${historySize(item.size)}</small></span><strong>預覽 ›</strong></button>`).join("");
+    historyPage("最近紀錄", list ? `<p class="tip">顯示手機上最近的 5 份紀錄。點選一份，先看摘要再決定是否分享。</p>${list}`
+      : '<p>還沒有可分享的紀錄。</p><p class="tip">任務中斷或存下遊戲頁面時，紀錄會出現在這裡。</p>');
+  } catch (error) {
+    if (ticket !== historyRequest || !historyBox.open) return;
+    historyPage("暫時無法讀取", `<p class="tip" role="alert">${esc(error.message || lost())}</p><button class="btn" data-act="history">重新讀取清單</button>`);
+  }
+}
+function previewReport() {
+  const item = selectedReport, s = item.summary;
+  if (!s) return historyPage("最近紀錄", `<p class="tip">${esc(item.date)} · ${esc(item.kind)}</p>
+    <p>這份紀錄整理不出摘要，可能是舊版存的，或寫到一半就停了。完整檔還是可以分享。</p>
+    <button class="go" data-act="review-full">分享完整檔</button>
+    <button class="link" data-act="history">回最近紀錄</button>`);
+  const rows = s.步驟.map(step => `<li><span>${esc(step.項目)}</span><small>${esc(step.狀態)}</small></li>`).join("");
+  historyPage("摘要預覽", `<p class="tip">${esc(item.date)} · 時間僅供你辨識紀錄</p>
+    <h3>${esc(s.任務)} · ${esc(s.類型)}</h3><p>程式版本 ${esc(s.版本)}</p>
+    <ol class="history-steps">${rows || "<li>未記錄步驟</li>"}</ol>
+    <p class="tip">完整檔可能包含個人資料，請勿上傳公開討論區。摘要只看得出做到哪一步，不含截圖、UID 或原始文字紀錄。</p>
+    <button class="go" data-act="review-full">分享完整檔</button>
+    <button class="btn" data-act="share-summary">只分享摘要</button>
+    <button class="link" data-act="history">回最近紀錄</button>`);
+}
+function reviewFull() {
+  const item = selectedReport;
+  historyPage("完整檔", `<p>${esc(item.date)} · ${esc(item.kind)} · ${historySize(item.size)}</p>
+    <p class="history-warn">完整檔可能含遊戲截圖、UID、裝置資訊及操作紀錄。</p>
+    <p>請確認你願意分享這些內容，再從手機的分享選單選擇收件人。</p>
+    <button class="go" data-act="share-full">確認分享完整檔</button>
+    <button class="btn" data-act="back-summary">返回</button>`);
+}
+async function sendReport(mode) {
+  const item = selectedReport, ticket = historyRequest;
+  if (!item || sharingReport || !historyBox.open) return;
+  sharingReport = true;
+  const buttons = [...historyBox.querySelectorAll("button")];
+  buttons.forEach(b => b.disabled = true);
+  $("#history-error").textContent = "正在準備分享…";
+  try {
+    const r = await fetch("/api/share", {method:"POST", headers:{"Content-Type":"application/json","X-HSR":"1"},
+      body:JSON.stringify({name:item.name, revision:item.revision, mode, confirmed:mode === "full"})});
+    const result = await r.json();
+    if (!r.ok || !result.ok) throw new Error(result.error || "無法開啟分享選單");
+    if (ticket === historyRequest) historyBox.close();
+  } catch (error) {
+    if (ticket === historyRequest) $("#history-error").textContent = error.message || lost();
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+    sharingReport = false;
+  }
+}
+historyBox.addEventListener("close", () => { ++historyRequest; selectedReport = null; });
+
+function phoneBox() {
+  const p = S.phone, box = $("#phone-box");
+  box.innerHTML = p && p.links.length ? `<h3 id="phone-title">用手機遙控</h3><p>手機和電腦連同一個 Wi-Fi，用相機掃這個 QR Code。</p><img src="/api/qr.svg?n=0&${Date.now()}" alt="遙控連結的 QR Code"><code>${esc(p.links[0])}</code><p class="tip">掃了打不開：Windows 第一次會問防火牆，選「私人網路」並允許。這個連結等於鑰匙，不要傳給別人，也不要在公共 Wi-Fi 用。</p><div class="row" style="margin-top:1rem"><button class="btn grow" data-act="newkey">換一組連結</button><button class="btn grow" data-act="close">關閉</button></div>`
+    : `<h3 id="phone-title">用手機遙控</h3><p>${esc((p && p.error) || (S.settings.phone ? "找不到這台電腦的區域網路位址，確認電腦有連上 Wi-Fi 或網路線。" : "遙控還沒打開，關掉這個視窗再按一次。"))}</p><div class="row" style="margin-top:1rem"><button class="btn grow" data-act="close">關閉</button></div>`;
+  if (!box.open) box.showModal();
+}
+const flip = (list, id) => list.includes(id) ? list.filter(x => x !== id) : [...list, id];
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-go],[data-act]"); if (!b || b.disabled) return;
+  if (b.dataset.go) return go(b.dataset.go);
+  const v = b.dataset.v, act = b.dataset.act;
+  if (act === "updates") {
+    const status = $("#update-result");
+    b.disabled = true;
+    status.textContent = "檢查中…";
+    try {
+      const response = await fetch("/api/updates", {cache:"no-store"});
+      if (!response.ok) throw Error();
+      status.textContent = (await response.json()).message;
+    } catch { status.textContent = "檢查失敗，請使用 GitHub。"; }
+    finally { b.disabled = false; }
+    return;
+  }
+  if (act === "retry") return loop();
+  if (act === "phone") { if (S.settings.phone || await post("/api/settings", {phone:true})) phoneBox(); return; }
+  if (act === "close") return $("#phone-box").close();
+  if (act === "all") { go("run"); return post("/api/start", {task:"all"}).then(loop); }
+  if (act === "start") { go("run"); return post("/api/start", {task:v}).then(loop); }
+  if (act === "single") return post("/api/start", {task:$("#single").value}).then(loop);
+  if (act === "install") return post("/api/start", {task:"install"}).then(loop);
+  if (["stop","pause","resume","again","forget"].includes(act)) return post("/api/control", {action:act});
+  if (act === "open") return post("/api/open");
+  if (act === "sys") return post("/api/open", {what:v});
+  if (act === "history") return showHistory();
+  if (act === "close-history") return historyBox.close();
+  if (act === "preview-report") return showHistory(v);
+  if (act === "back-summary") return previewReport();
+  if (act === "review-full") return reviewFull();
+  if (act === "share-summary") return sendReport("summary");
+  if (act === "share-full") return sendReport("full");
+  if (act === "reports") return post("/api/reports");
+  if (act === "ai") {
+    const box = {}; document.querySelectorAll("[data-ai]").forEach(i => { if (i.dataset.ai !== "key" || i.value.trim()) box[i.dataset.ai] = i.value; });
+    if (box.key) box.on = true;
+    return post("/api/settings", {ai:box}).then(ok => { if (ok) { drawn.setup = null; drawSetup(); toast("存好了"); if (box.key || S.settings.ai.has_key) tryAI(); } });
+  }
+  if (act === "tryai") return tryAI();
+  if (act === "noai") return post("/api/settings", {ai:{key:"", on:false}}).then(ok => ok && toast("金鑰刪掉了"));
+  if (act === "path") return post("/api/settings", {m7a_path:$("#path").value}).then(() => setTimeout(refresh, 1500));
+  if (act === "hero") return post("/api/settings", {trailblazer:v});
+  if (act === "pin") return post("/api/settings", {pinned:flip(S.settings.pinned, v), banned:S.settings.banned.filter(x => x !== v)});
+  if (act === "ban") return post("/api/settings", {banned:flip(S.settings.banned, v), pinned:S.settings.pinned.filter(x => x !== v)});
+  if (act === "unban") return post("/api/settings", {banned:[]});
+  if (act === "schedule") return $("#time").value && post("/api/settings", {schedule:$("#time").value}).then(ok => ok && toast(`每天 ${$("#time").value} 自動發車`));
+  if (act === "unschedule") return post("/api/settings", {schedule:null}).then(ok => ok && toast("已關閉自動發車"));
+  if (act === "restore") return post("/api/restore").then(ok => ok && toast("三月七的設定已還原"));
+  if (act === "newkey") return post("/api/newkey").then(ok => { if (ok) { phoneBox(); toast("舊的連結已經失效"); } });
+});
+document.addEventListener("change", ev => {
+  const i = ev.target;
+  if (i.dataset.set) {
+    const [a, b] = i.dataset.set.split("."), value = i.type === "checkbox" ? i.checked : /minutes$|limit$/.test(i.dataset.set) ? +i.value : i.value;
+    return post("/api/settings", b ? {[a]:{[b]:value}} : {[a]:value}).then(ok => { if (!ok) { drawn.setup = null; drawSetup(); } });
+  }
+  if (i.dataset.w) {
+    const pair = [0, 1].map(n => [...document.querySelectorAll(`[data-w="${i.dataset.w}"][data-i="${n}"]:checked`)].map(x => x.value));
+    return post("/api/settings", {weakness:{[i.dataset.w]:pair}});
+  }
+  if (i.dataset.skip) return post("/api/settings", {jade:{skip:flip(S.settings.jade.skip, i.dataset.skip)}});
+  if (i.dataset.skin) return post("/api/settings", {skins:{...S.settings.skins, [i.dataset.skin]:i.value}});
+});
+go(["run","jade","teams","build","setup"].includes(store.get("page")) ? store.get("page") : "run");
+loop();
+</script>
+</body>
+</html>

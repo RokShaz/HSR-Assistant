@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.22)
+project(hsrvision LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+foreach(flag IN ITEMS GGML_NATIVE GGML_OPENMP GGML_LLAMAFILE LLAMA_BUILD_COMMON
+        LLAMA_BUILD_TESTS LLAMA_BUILD_TOOLS LLAMA_BUILD_EXAMPLES LLAMA_BUILD_SERVER
+        LLAMA_CURL LLAMA_SUBPROCESS MTMD_VIDEO GGML_BACKEND_DL GGML_CPU_ALL_VARIANTS)
+    set(${flag} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE)
+add_subdirectory("${LLAMA_SOURCE}" llama EXCLUDE_FROM_ALL)
+add_library(hsrvision SHARED engine.cpp)
+target_link_libraries(hsrvision PRIVATE mtmd llama log android)
+target_link_options(hsrvision PRIVATE -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL)

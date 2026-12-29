@@ -1,0 +1,54 @@
+{
+  "Panel": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "py",
+    "args": [
+      "-3.13",
+      "{RESOURCE_DIR}/dispatch.py",
+      "Panel"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "Daily": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "py",
+    "args": [
+      "-3.13",
+      "{RESOURCE_DIR}/dispatch.py",
+      "Daily"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "Rewards": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "py",
+    "args": [
+      "-3.13",
+      "{RESOURCE_DIR}/dispatch.py",
+      "Rewards"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  },
+  "Stop": {
+    "recognition": "DirectHit",
+    "action": "Command",
+    "exec": "py",
+    "args": [
+      "-3.13",
+      "{RESOURCE_DIR}/dispatch.py",
+      "Stop"
+    ],
+    "detach": false,
+    "pre_delay": 0,
+    "post_delay": 0
+  }
+}
