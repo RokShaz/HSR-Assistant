@@ -82,6 +82,8 @@ class Trail:
             self.last = clock.now()
             return "go"
         x, y = track.where()
+        if not hasattr(self, "visited"):
+            self.visited = []
         if not self.visited or math.dist(self.visited[-1], (x, y)) >= STEP:
             self.visited.append([round(x), round(y)])
             self.visited = self.visited[-128:]
