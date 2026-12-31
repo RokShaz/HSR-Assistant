@@ -82,6 +82,7 @@ class Quests:
         self.body, self.run, self.helper = body, body.run, helper
         self.respond = Responder(body, skip_story)
         self.walker = Walker(body)
+        self.memory = None
         self.on_loss = on_loss
         self.allowed_titles = None  # 可選的任務清單，只縮小範圍，不改變任務類別
         self.goal, self.name = "", ""            # goal：現在這一步寫什麼（折成簡體；不含任務名稱和下面那行連結）
@@ -939,6 +940,11 @@ class Quests:
         if not self.pending:
             self.proof.add(what)
 
+    def _scope(self):
+        target = self.guide.goal if self.guide else None
+        floor = target[0].number if isinstance(target, tuple) and target else ""
+        return self.memory.scope(self.kind, self.name or self.title, self.goal, self.place, floor)
+
     def _ended(self, how, trouble=None, sure=True, note=""):
 
         if not self.goal:
@@ -960,11 +966,19 @@ class Quests:
                 "換成下一步，但任務名稱沒有兩次都一字不差" if not sure else "換成下一步，但這一步的類別只是照動詞猜的" if not known else "換成下一步，但沒有做過這一類對得上的事"
             outcome, note = steps.UNKNOWN, f"{why}，這一步裡：{did}"
         self.run.count(self.sort, outcome, note, acted=bool(self.proof))
+        if self.memory:
+            self.memory.record(self._scope(), outcome, note, self.proof)
 
     def _sort(self):
         """這一步是哪一類、多久沒進展算卡住。先一行一行查遊戲資料的對照表，查不到再看整句的動詞（steps.py）。"""
         line = next((text for text in self.lines if steps.code(text)), self.must or self.goal)
         self.sort, self.allow, self.known = steps.sort(line), steps.limit(line), bool(steps.code(line))
+        if self.memory:
+            key = self._scope()
+            prior = self.memory.summary(key)
+            if prior:
+                self.run.say(prior)
+            self.memory.record(key, "進行中", self.sort)
         self.run.trace("步驟", self.sort, f"{self.allow} 秒" + ("，目標在室內" if steps.indoor(line) else ""))
 
     def _world(self, view):
@@ -1637,6 +1651,8 @@ class Quests:
         self.run.moment(view, f"{reason}：{self.words}")
         mode = offline.identify(view.title() if view.map is None else "", self.goal, self.puzzle, self.last, self.name)
         hint = next((text for start, text in HINTS.items() if reason.startswith(start)), "") + (f"這種機關的解法：{way}。" if way else "")
+        if self.memory:
+            hint += self.memory.summary(self._scope())
         solved = False
         if mode:
             self.run.say("在本機辨識機關")

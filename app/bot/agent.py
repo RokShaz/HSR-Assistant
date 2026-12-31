@@ -7,6 +7,7 @@ import json
 import math
 import re
 import urllib.error
+import time
 
 import numpy as np
 
@@ -53,6 +54,11 @@ REFUSED = ("提醒：你上次寫的筆記沒有存，因為{}。這次請重寫
            f"全部不超過 {ASKED} 字。")
 KEPT = .6                 # 這麼多的字還在原來的位置，就是同一頁。真畫面同一頁的中位數是 96%，換頁後是 21%
 LIVELY = .015             # 沒有人碰，畫面就變了這麼多：這一頁本來就一直在動
+
+
+def expired(view, limit):
+    stamp = getattr(view, "captured_at", None)
+    return isinstance(stamp, (int, float)) and time.monotonic() - stamp > limit
 
 
 class _Recheck(Exception):
@@ -230,6 +236,10 @@ class Agent:
             answer = self.helper.ask("\n\n".join(p for p in parts if p), png(resize(view.image, w, h), rough=True), RULES)
         except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError, TypeError) as error:
             return self._failed(error)
+        if expired(view, 20):
+            self.blocked += 1
+            self.run.say("AI 回覆已逾時，重新觀察")
+            return None
         plan = self.parse(answer)
         self.turns += 1
         if plan is None:
@@ -312,13 +322,19 @@ class Agent:
             self.helper.left -= 1
             self.helper.used += 1
             self.turns += 1
+            started = time.monotonic()
+            if expired(view, 2):
+                raise _Recheck("畫面已過期，重新擷取")
             dx, dy, keys = decode(self.lumine_server.predict(image))
+            self.run.trace("推理毫秒", self.turns, round((time.monotonic() - started) * 1000))
             body.run.check()
             current = body.look()
             page.check(current, not world)
             if (body.pauses != pauses or not hands.front() or (current.map is not None) != world
                     or sensitive(current)):
                 raise _Recheck("操作前畫面或焦點改變")
+            if expired(view, 2) or expired(current, 1):
+                raise _Recheck("模型回應超時，放棄舊動作")
             held = set.union(*keys)
             body.run.check()
             if "lb" in held:

@@ -55,6 +55,8 @@ class Pilot:
         quests = Quests(self.body, self.helper, (self.settings.get("story") or {}).get("skip", True), self._drill)
         if self.maps():
             quests.guide = Guide(quests, self.maps(), self.ledger["treasure"])
+        from .experience import Experience
+        quests.memory = Experience(self.ledger, self.hands.kind)
         quests.memo, quests.save = self.ledger["stuck"], self.ledger.save
         quests.games = {fold(name): play for name, play in self.modes.items()}
         if self._wars_on:                          # 支線「真珠的委託」會要你去打一場貨幣戰爭
