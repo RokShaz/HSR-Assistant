@@ -214,7 +214,7 @@ class Agent:
         if self.blocked >= 4:         # 每問一次都要花玩家的錢，一直輪不到動手就不要再問
             self.why, self.blocked = "AI 想好的時候，畫面每次都已經變了", 0
             return "tired"
-        if getattr(self.helper, "lumine", False):
+        if getattr(self.helper, "lumine", False) is True:
             return self._lumine(view)
         w, h = self.helper.shrink(view.w, view.h)
         k = view.w / w
