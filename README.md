@@ -6,9 +6,9 @@
 
 用畫面辨識安排《崩壞：星穹鐵道》的日常、體力與領獎任務。
 
-[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Windows-x64.zip)
-[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Android-arm64.apk)
-[![版本](https://img.shields.io/badge/4.9.0-beta.9-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.9)
+[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.10/HSR-Auto-Windows-x64.zip)
+[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.10/HSR-Auto-Android-arm64.apk)
+[![版本](https://img.shields.io/badge/4.9.0-beta.10-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.10)
 [![授權](https://img.shields.io/badge/license-AGPL--3.0-424b5a)](LICENSE)
 
 [下載與安裝](#下載與安裝) · [介面預覽](#介面預覽) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
@@ -17,14 +17,14 @@
 
 ## 下載與安裝
 
-| 平台 | 4.9 Beta 9 | 啟動方式 |
+| 平台 | 4.9 Beta 10 | 啟動方式 |
 | --- | --- | --- |
-| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
-| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Android-arm64.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
+| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.10/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
+| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.10/HSR-Auto-Android-arm64.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
 
 Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下載面板、匯入設定或安裝這兩個執行環境。
 
-[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.9) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
+[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.10) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.10/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
 
 ## 程式內更新
 
@@ -48,6 +48,8 @@ Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下
 | 查看進度或接管 | 開啟執行紀錄，遇到需要判斷的選項時停止並手動處理 |
 
 活動、探索、主支線、解謎及 Windows 背景模式仍在測試。遊戲改版、畫面遮擋或裝置差異都可能影響辨識。請先試單一任務，確認能停止後再安排長時間執行。
+
+[任務記憶、尋路策略與本機攻略比對](docs/experience.md)
 
 ## 介面預覽
 
