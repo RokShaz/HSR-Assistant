@@ -271,6 +271,8 @@ class Agent:
                 if action != "wait":
                     # 回答送達前、上一個動作之後，畫面都可能已換頁或跳出確認。
                     current = self.body.look()
+                    if expired(view, 20) or expired(current, 2):
+                        raise _Recheck("操作前畫面已過期")
                     page.check(current, action in ("tap", "hold", "drag"))
                     if current.dim and action != "tap":
                         raise _Recheck("畫面太暗，先重新確認")

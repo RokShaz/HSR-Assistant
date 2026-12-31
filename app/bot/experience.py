@@ -9,14 +9,14 @@ from .words import fold
 class Experience:
     def __init__(self, ledger, platform):
         self.ledger = ledger
-        self.platform = platform
+        self.platform = platform if isinstance(platform, str) else "unknown"
         self.rows = ledger["experience"]
 
     def scope(self, kind, title, goal, place="", floor=""):
         return json.dumps(["4.9-b10", self.platform, kind, fold(title)[:80],
-                           fold(goal)[:160], fold(place)[:80], str(floor)[:60]], ensure_ascii=False)
+                           fold(goal)[:160], fold(place or "")[:80], str(floor)[:60]], ensure_ascii=False)
 
-    def record(self, key, result, detail="", proof=()):
+    def record(self, key, result, detail="", proof=(), route=None):
         row = self.rows.pop(key, {})
         if not isinstance(row, dict):
             row = {}
@@ -26,6 +26,8 @@ class Experience:
         row["history"] = ((history if isinstance(history, list) else []) + [entry])[-6:]
         if result == steps.DONE and proof:
             row["verified"] = entry
+            if route and steps.ARRIVED in proof:
+                row["route"] = route[-128:]
         self.rows[key] = row
         while len(self.rows) > 300:
             self.rows.pop(next(iter(self.rows)))

@@ -58,7 +58,7 @@ class Pilot:
         if self.maps():
             quests.guide = Guide(quests, self.maps(), self.ledger["treasure"])
         from .experience import Experience
-        quests.memory = Experience(self.ledger, self.hands.kind)
+        quests.memory = Experience(self.ledger, getattr(self.hands, "kind", "unknown"))
         quests.memo, quests.save = self.ledger["stuck"], self.ledger.save
         quests.games = {fold(name): play for name, play in self.modes.items()}
         if self._wars_on:                          # 支線「真珠的委託」會要你去打一場貨幣戰爭
@@ -231,7 +231,7 @@ class Pilot:
         """玩活動：限時的先玩，再照每小時能拿多少玩常時傳略，一個接一個。回傳 (拿到多少, [沒做完的原因])。"""
         from .experience import Experience
         play, book, want = self._play(), self.ledger, self.jade
-        memory = Experience(book, self.hands.kind)
+        memory = Experience(book, getattr(self.hands, "kind", "unknown"))
         cards, (timed, _, missed) = self._look_list(play), self._look_focus(play)
         end, total, rest = clock.now() + want["event_minutes"] * 60, 0, [f"限時活動沒有讀完：{missed}"] if missed else []
         todo = self.order_timed(timed, play) + self.order(cards, play)

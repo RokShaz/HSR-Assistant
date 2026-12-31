@@ -24,6 +24,24 @@ class Trail:
         self.track, self.walker, self.body = track, walker, walker.body
         self.grid, self.spot = Grid(sheet), (x, y)
         self.path, self.fails, self.last = None, 0, clock.now()
+        self.visited = []
+
+    def prefer(self, points):
+        """Use observations only as a mild tie-breaker on a freshly built grid."""
+        if not isinstance(points, list) or len(points) < 3:
+            return
+        grid = self.grid
+        preferred = set()
+        for point in points[-128:]:
+            if not isinstance(point, list) or len(point) != 2 or not all(type(i) is int and abs(i) < 100000 for i in point):
+                return
+            x, y = grid.cell(*point)
+            if 0 < x < grid.w - 1 and 0 < y < grid.h - 1:
+                preferred.add(y * grid.w + x)
+        if len(preferred) >= 3:
+            # Integer weights preserve walls (0) and relative clearance penalties.
+            grid.price = [v * 8 - int(v > 0 and i in preferred) for i, v in enumerate(grid.price)]
+            grid.cache.clear()
 
     def plan(self):
         """從現在的位置算一條路。走不到回傳 False。"""
@@ -64,6 +82,9 @@ class Trail:
             self.last = clock.now()
             return "go"
         x, y = track.where()
+        if not self.visited or math.dist(self.visited[-1], (x, y)) >= STEP:
+            self.visited.append([round(x), round(y)])
+            self.visited = self.visited[-128:]
         if self.path and min(math.dist(p, (x, y)) for p in self.path[self.at:self.at + 40]) > 30:
             self.path = None                                   # 被劇情帶到別的地方，或追著怪跑遠了：重新算
         if not self.path and not self.plan():
@@ -111,11 +132,13 @@ class Guide:
     """任務目標在官方地圖的哪裡、怎麼走過去。"""
 
     def __init__(self, quests, maps, memo):
+        self.quests = quests
         self.body, self.run = quests.body, quests.run
         self.respond, self.walker = quests.respond, quests.walker
         self.maps, self.memo = maps, memo
         self.chart = Chart(self.body, self.respond, memo)
         self.tour = Tour(self, maps)                           # 借它的「對地圖」和「找自己」
+        self.candidates = []
         self.goal = self.trail = None
         self.again = False                                     # 這條路走丟過、已經重新找過一次自己
         self.moved = False                                     # 為了這個目標換過傳送點了
@@ -132,6 +155,7 @@ class Guide:
         return (len(path) - self.trail.at) * STEP * .4 if path else 0
 
     def forget(self):
+        self.candidates = []
         self.goal = self.trail = None
         self.again = self.moved = False
 
@@ -148,10 +172,13 @@ class Guide:
             self.run.trace("任務在圖上", (world, place), "沒有官方地圖")
             return False
         level = self.chart.level(view)                         # 樓上樓下有一樣的大廳時，看遊戲選的是哪一層
-        match = pick_floor(sheets, level, lambda s: self.tour.fit(view, s))
+        fits = {s.number: self.tour.fit(view, s) for s in sheets}
+        match = pick_floor(sheets, level, lambda s: fits[s.number])
         if not match:
-            self.run.trace("樓層不確定", place, "保留遊戲導航，不猜傳送點")
-            return False
+            # Keep the map evidence but do not arm an anchor on an arbitrary floor.
+            self.candidates = [s.number for s in sheets if fits[s.number][0] >= ENOUGH]
+            self.run.trace("樓層不確定", place, f"候選圖 {self.candidates}，改跟遊戲導航")
+            return bool(self.candidates)
         (score, zoom, left, top), sheet = match
         x, y = self._icon(view)
         self.run.trace("任務在圖上", (sheet.number, sheet.name, round(score, 2)), (round((x - left) / zoom), round((y - top) / zoom)))
@@ -213,9 +240,10 @@ class Guide:
         self.run.say("從這個傳送點走不到，換一個")
         self.chart.open()
         if self.levels > 1:
-            self.chart.storey(sheet.name)
+            selected = self.chart.storey(sheet.name)
             expected = storey_name(sheet.name)
-            if expected is not None and self.chart.level(self.body.look(.4)) != expected:
+            observed = self.chart.level(self.body.look(.4))
+            if not selected or (isinstance(observed, int) and observed != expected):
                 self.respond.home(20)
                 return False
         if not self.tour.ride(sheet, door, opened=True):       # 劇情做到一半時不能傳送
@@ -226,6 +254,11 @@ class Guide:
     def _route(self):
         sheet, x, y = self.goal
         trail = Trail(self.tour.track, self.walker, sheet, x, y)
+        if getattr(getattr(self, "quests", None), "memory", None) and self.quests.goal:
+            key = self.quests._scope()
+            row = self.quests.memory.rows.get(key)
+            if isinstance(row, dict):
+                trail.prefer(row.get("route"))
         if not trail.plan():
             self.run.trace("任務在圖上", sheet.number, "沒有路可以走到")
             return False

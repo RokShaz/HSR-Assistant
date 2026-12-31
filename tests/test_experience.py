@@ -116,3 +116,36 @@ class FeedbackTests(unittest.TestCase):
             quest.attempt = key, "附近繞路"
             quest._ended(how)
             self.assertEqual(quest.memory.rows[key].get("policy", {}).get("附近繞路"), expected)
+
+
+class Waypoints(unittest.TestCase):
+    def test_verified_route_only_and_walls_preserved(self):
+        from bot.trail import Trail
+        memory = Experience(Ledger(), "desk")
+        route = [[1, 1], [2, 1], [3, 1], [4, 1]]
+        memory.record("x", steps.UNKNOWN, proof=[steps.ARRIVED], route=route)
+        self.assertNotIn("route", memory.rows["x"])
+        memory.record("x", steps.DONE, proof=[steps.ARRIVED], route=route)
+        grid = SimpleNamespace(cell=lambda x, y: (x, y), w=6, h=3, price=[1]*18, cache={})
+        grid.price[8] = 0
+        Trail.prefer(SimpleNamespace(grid=grid), memory.rows["x"]["route"])
+        self.assertEqual(grid.price[8], 0)
+        self.assertLess(grid.price[7], grid.price[11])
+
+
+class NavigationChecks(unittest.TestCase):
+    def test_unknown_floor_keeps_candidates_without_riding(self):
+        from bot.trail import Guide
+        q = Mock()
+        guide = Guide(q, Mock(), {})
+        guide.chart = Mock()
+        guide.chart.level.return_value = None
+        guide._floors = Mock(return_value=[(1, "1層"), (2, "2層")])
+        guide.maps.sheet.side_effect = lambda number, name: SimpleNamespace(number=number, name=name)
+        guide.tour = Mock()
+        guide.tour.fit.return_value = (.95, 1, 0, 0)
+        self.assertTrue(guide.mark("地圖"))
+        self.assertEqual(guide.candidates, [1, 2])
+        self.assertIsNone(guide.goal)
+        self.assertFalse(guide.begin())
+        guide.tour.ride.assert_not_called()

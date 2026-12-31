@@ -83,6 +83,7 @@ class Quests:
         self.respond = Responder(body, skip_story)
         self.walker = Walker(body)
         self.memory = None
+        self.route_evidence = None
         self.attempt, self.tried_routes = None, set()
         self.on_loss = on_loss
         self.allowed_titles = None  # 可選的任務清單，只縮小範圍，不改變任務類別
@@ -762,6 +763,7 @@ class Quests:
         self._fresh()
 
     def _fresh(self):
+        self.route_evidence = None
         self.attempt, self.tried_routes = None, set()
         self.compass_tried = self.flux_tried = self.tablet_tried = False
         self.offline_tried = set()
@@ -969,7 +971,11 @@ class Quests:
             outcome, note = steps.UNKNOWN, f"{why}，這一步裡：{did}"
         self.run.count(self.sort, outcome, note, acted=bool(self.proof))
         if self.memory:
-            self.memory.record(self._scope(), outcome, note, self.proof)
+            if self.route_evidence and outcome == steps.DONE and steps.ARRIVED in self.proof:
+                key, points = self.route_evidence
+                self.memory.record(key, outcome, note, self.proof, route=points)
+            else:
+                self.memory.record(self._scope(), outcome, note, self.proof)
             if self.attempt and outcome in (steps.DONE, steps.FAILED) and not self.handed:
                 key, action = self.attempt
                 self.memory.outcome(key, action, outcome == steps.DONE)
@@ -1076,6 +1082,10 @@ class Quests:
                 self.empty = self.meters = self.heard = 0
                 return True
         if self.guide and self.guide.on:
+            if self.memory and isinstance(self.guide.left, (int, float)) and self.guide.left <= 12:
+                points = getattr(self.guide.trail, "visited", None)
+                if isinstance(points, list) and len(points) >= 3:
+                    self.route_evidence = self._scope(), points.copy()
             self.guide.forget()                                # 剩幾步，或走不過去：接下來看標記
             self.walker.reset()
         if not mark:
