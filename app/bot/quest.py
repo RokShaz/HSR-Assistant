@@ -1649,6 +1649,8 @@ class Quests:
         way = riddle(self.goal, self.puzzle or self.last, view.joined() if view.map is None else "", self.name)       # 公開攻略和遊戲教學寫的解法
         self.run.say(reason)
         self.run.moment(view, f"{reason}：{self.words}")
+        if self.memory:
+            self.body.reference.compare(view, self.name or self.title)
         mode = offline.identify(view.title() if view.map is None else "", self.goal, self.puzzle, self.last, self.name)
         hint = next((text for start, text in HINTS.items() if reason.startswith(start)), "") + (f"這種機關的解法：{way}。" if way else "")
         if self.memory:

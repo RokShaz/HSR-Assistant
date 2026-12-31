@@ -60,3 +60,29 @@ class RoutesAndParty(unittest.TestCase):
         page.texts = []
         page.find.return_value = SimpleNamespace(text="確認")
         self.assertFalse(Pilot.respondable_party(page))
+
+
+class LocalReference(unittest.TestCase):
+    def test_frame_match_rejects_ambiguity(self):
+        from bot.reference import thumbnail, match
+        image = np.zeros((180, 320, 3), np.uint8)
+        image[:, 160:] = 255
+        row = dict(task="test", second=32, frame=thumbnail(image))
+        self.assertEqual(match(image, [row], "test"), 32)
+        self.assertIsNone(match(image, [row], "other"))
+        self.assertIsNone(match(image, [row, dict(row, second=82)], "test"))
+        self.assertIsNone(match(image*0, [row], "test"))
+
+    def test_boss_memory_and_cooldown(self):
+        from bot.reference import Reference, fold
+        ref = Reference(Ledger(), Mock())
+        view = Mock(w=1280, h=720)
+        view.joined.return_value = fold("卡芙卡 鎖定")
+        ref.observe(view, 10)
+        ref.observe(view, 11)
+        self.assertEqual(view.joined.call_count, 1)
+        ref.finish("戰敗")
+        ref.observe(view, 20)
+        ref.run.say.assert_called_once()
+        ref.finish("結束未確認")
+        self.assertEqual(len(ref.ledger["bosses"][fold("卡芙卡")]), 2)

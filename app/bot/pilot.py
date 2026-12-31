@@ -42,6 +42,8 @@ class Pilot:
         self.chores = Chores(self.body)
         self.drilled = 0          # 主線打輸後已經補強過幾次
         self.ledger, self.data = ledger or Ledger(), data
+        from .reference import Reference
+        self.body.reference = Reference(self.ledger, self.run)
         self.sheets = None
         self.modes = {}           # 支線會要你打一場的高難玩法：{名稱: 去打一場}，隊伍在外面規劃，所以由外面放進來
 
