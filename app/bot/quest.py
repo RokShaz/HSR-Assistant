@@ -462,7 +462,7 @@ class Quests:
                 end = max(end, clock.now() + 30)
             elif kind == "page":
                 move = self.body.button(view, W.TRAVEL)
-                if move and not denied and pressed < 5:             # 已經在目標旁邊的話，按了「前往」可能不會動：按幾次沒反應就關掉地圖
+                if move and not denied and pressed < 2:             # 延遲時避免重送，兩次後退出地圖重新定位
                     pressed += 1
                     self._aim(view)
                     self.body.tap(move)
@@ -1583,7 +1583,7 @@ class Quests:
             body.sleep(1.2)
             return True
         self.leaving = False
-        if self.shots % ROLL:
+        if self.shots % ROLL and not any(fold(line.text) == "发现目标对象" for line in view.texts):
             hands.turn(360 / ROLL)
             body.sleep(.6)
         self.shots += 1
@@ -1694,6 +1694,8 @@ class Quests:
             hint += self.memory.summary(self._scope())
         if "凯西迪" in fold(self.words) and "机械聚落" in fold(self.place + self.words):
             hint += "若目標很近卻有高低差，先找東南綠色補給點，再向西繞帳篷右側靠近營火。"
+        if "寻人记" in fold(self.name + self.title) and "冷暖岁月" in fold(self.name + self.title):
+            hint += "室內追蹤兩次無反應就從任務清單按前往，再確認地圖前往。歌德賓館繞開石柱，花店走右側電車坡道。先核對目標和距離再移動。"
         if "跟随小飞" in fold(self.words):
             hint += "先查互動提示和追蹤狀態，勿反覆靠近和退出。"
         if hint:
