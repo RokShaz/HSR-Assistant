@@ -42,6 +42,8 @@ class Pilot:
         self.chores = Chores(self.body)
         self.drilled = 0          # 主線打輸後已經補強過幾次
         self.ledger, self.data = ledger or Ledger(), data
+        from .reference import Reference
+        self.body.reference = Reference(self.ledger, self.run)
         self.sheets = None
         self.modes = {}           # 支線會要你打一場的高難玩法：{名稱: 去打一場}，隊伍在外面規劃，所以由外面放進來
 
@@ -55,6 +57,8 @@ class Pilot:
         quests = Quests(self.body, self.helper, (self.settings.get("story") or {}).get("skip", True), self._drill)
         if self.maps():
             quests.guide = Guide(quests, self.maps(), self.ledger["treasure"])
+        from .experience import Experience
+        quests.memory = Experience(self.ledger, getattr(self.hands, "kind", "unknown"))
         quests.memo, quests.save = self.ledger["stuck"], self.ledger.save
         quests.games = {fold(name): play for name, play in self.modes.items()}
         if self._wars_on:                          # 支線「真珠的委託」會要你去打一場貨幣戰爭
@@ -225,7 +229,9 @@ class Pilot:
 
     def events(self):
         """玩活動：限時的先玩，再照每小時能拿多少玩常時傳略，一個接一個。回傳 (拿到多少, [沒做完的原因])。"""
+        from .experience import Experience
         play, book, want = self._play(), self.ledger, self.jade
+        memory = Experience(book, getattr(self.hands, "kind", "unknown"))
         cards, (timed, _, missed) = self._look_list(play), self._look_focus(play)
         end, total, rest = clock.now() + want["event_minutes"] * 60, 0, [f"限時活動沒有讀完：{missed}"] if missed else []
         todo = self.order_timed(timed, play) + self.order(cards, play)
@@ -240,7 +246,11 @@ class Pilot:
                 why = "已關閉貨幣戰爭" if self._mobile_war(card.title) else "需要開啟長期玩法且 AI 可用"
                 self.run.say(f"「{card.title}」{why}，這次先跳過")
                 continue                        # 上一項可能已用完額度，不要記成玩過
+            key = memory.scope("event", card.title, card.note or "", str(card.key))
+            memory.record(key, "進行中", "活動清單核對後進入")
             got, left, why = play.event(card, min(MINUTES, minutes))
+            result = "待核對" if play.unverified else "仍有獎勵" if left else "清單已無剩餘"
+            memory.record(key, result, f"取得 {got}，剩餘 {left}。{why or ''}")
             total += got
             if not play.unverified or got:
                 book["tries"][card.key] = {"day": clock.today(), "got": got, "why": why, "ai": self.helper.ready}
@@ -345,12 +355,41 @@ class Pilot:
                 found.append(([c["tw"].split("（")[0], c["cn"]], c["tw"].split("（")[0]))
         return found[:4]
 
+    def _fill_party(self):
+        # Do not guess portrait positions or press a generic confirmation.
+        view = self.body.look()
+        if view.map is None or not self.body.hands.front():
+            return False
+        self.body.hands.open("team")
+        page = self.body.look(1)
+        if not self.respondable_party(page):
+            self.respond.home()
+            return False
+        button = page.find(W.LINEUP)
+        if not self.body.tap(button, strict=True, on=page):
+            self.respond.home()
+            return False
+        return self.respond.home()
+
+    @staticmethod
+    def respondable_party(page):
+        if page.map is not None or page.dark or page.dim or not page.has(W.LINEUP_PAGE):
+            return False
+        whole = page.joined()
+        if W.payment(page.texts) or W.asks(whole) or W.consent(whole, "") or W.unsafe_confirmation(whole) or W.event_cost(whole, page.texts):
+            return False
+        button = page.find(W.LINEUP)
+        return bool(button and fold(button.text) in {fold(t) for t in ("一鍵編隊", "自動編隊", "一鍵上陣", "自動上陣", "使用推薦隊伍")})
+
     def _drill(self):
         """同一場連輸兩次：先把現在這隊能升的都升一升，再試一次。每次任務最多做兩回。"""
         if self.drilled >= 2:
             return False
         self.drilled += 1
         party = self.party()
+        if 0 < len(party) < 4 and self._fill_party():
+            party = self.party()
+            self.run.say(f"編隊後重新辨識到 {len(party)} 名角色")
         if not party:
             return False
         self.run.say("連輸兩次，先強化目前的隊伍：" + "、".join(label for _, label in party))

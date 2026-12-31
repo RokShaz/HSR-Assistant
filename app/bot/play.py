@@ -1346,6 +1346,9 @@ class Play:
         return True
 
     def _ask_agent(self, view):
+        reference = getattr(self.body, "reference", None)
+        if reference is not None and getattr(self.agent, "turns", None) == 0:
+            reference.compare(view, self.agent.title)
         end = self.agent.turn(view)
         if end == "done":
             raise Skip("AI 判斷這裡沒有能再拿的了" + (f"：{self.agent.why}" if self.agent.why else ""))

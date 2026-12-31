@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 class Ledger:
-    KEYS = {"cards": list, "timed": list, "sums": dict, "read_at": str, "tries": dict, "notes": dict, "claims": dict, "treasure": dict, "patrol": dict, "stuck": dict, "log": list}
+    KEYS = {"bosses": dict, "experience": dict, "cards": list, "timed": list, "sums": dict, "read_at": str, "tries": dict, "notes": dict, "claims": dict, "treasure": dict, "patrol": dict, "stuck": dict, "log": list}
 
     def __init__(self, path=None):
         self.path = Path(path) if path else None

@@ -82,6 +82,9 @@ class Quests:
         self.body, self.run, self.helper = body, body.run, helper
         self.respond = Responder(body, skip_story)
         self.walker = Walker(body)
+        self.memory = None
+        self.route_evidence = None
+        self.attempt, self.tried_routes = None, set()
         self.on_loss = on_loss
         self.allowed_titles = None  # 可選的任務清單，只縮小範圍，不改變任務類別
         self.goal, self.name = "", ""            # goal：現在這一步寫什麼（折成簡體；不含任務名稱和下面那行連結）
@@ -760,6 +763,8 @@ class Quests:
         self._fresh()
 
     def _fresh(self):
+        self.route_evidence = None
+        self.attempt, self.tried_routes = None, set()
         self.compass_tried = self.flux_tried = self.tablet_tried = False
         self.offline_tried = set()
         self.empty = self.arrived = self.asked = self.lost = self.gone = self.trips = self.meters = self.heard = 0
@@ -939,6 +944,11 @@ class Quests:
         if not self.pending:
             self.proof.add(what)
 
+    def _scope(self):
+        target = self.guide.goal if self.guide else None
+        floor = target[0].number if isinstance(target, tuple) and target else ""
+        return self.memory.scope(self.kind, self.name or self.title, self.goal, self.place, floor)
+
     def _ended(self, how, trouble=None, sure=True, note=""):
 
         if not self.goal:
@@ -960,11 +970,27 @@ class Quests:
                 "換成下一步，但任務名稱沒有兩次都一字不差" if not sure else "換成下一步，但這一步的類別只是照動詞猜的" if not known else "換成下一步，但沒有做過這一類對得上的事"
             outcome, note = steps.UNKNOWN, f"{why}，這一步裡：{did}"
         self.run.count(self.sort, outcome, note, acted=bool(self.proof))
+        if self.memory:
+            if self.route_evidence and outcome == steps.DONE and steps.ARRIVED in self.proof:
+                key, points = self.route_evidence
+                self.memory.record(key, outcome, note, self.proof, route=points)
+            else:
+                self.memory.record(self._scope(), outcome, note, self.proof)
+            if self.attempt and outcome in (steps.DONE, steps.FAILED) and not self.handed:
+                key, action = self.attempt
+                self.memory.outcome(key, action, outcome == steps.DONE)
+            self.attempt = None
 
     def _sort(self):
         """這一步是哪一類、多久沒進展算卡住。先一行一行查遊戲資料的對照表，查不到再看整句的動詞（steps.py）。"""
         line = next((text for text in self.lines if steps.code(text)), self.must or self.goal)
         self.sort, self.allow, self.known = steps.sort(line), steps.limit(line), bool(steps.code(line))
+        if self.memory:
+            key = self._scope()
+            prior = self.memory.summary(key)
+            if prior:
+                self.run.say(prior)
+            self.memory.record(key, "進行中", self.sort)
         self.run.trace("步驟", self.sort, f"{self.allow} 秒" + ("，目標在室內" if steps.indoor(line) else ""))
 
     def _world(self, view):
@@ -1056,6 +1082,10 @@ class Quests:
                 self.empty = self.meters = self.heard = 0
                 return True
         if self.guide and self.guide.on:
+            if self.memory and isinstance(self.guide.left, (int, float)) and self.guide.left <= 12:
+                points = getattr(self.guide.trail, "visited", None)
+                if isinstance(points, list) and len(points) >= 3:
+                    self.route_evidence = self._scope(), points.copy()
             self.guide.forget()                                # 剩幾步，或走不過去：接下來看標記
             self.walker.reset()
         if not mark:
@@ -1114,10 +1144,29 @@ class Quests:
             return self._near(view)
         self.following = None
         if state == "stuck":
+            if self.memory and self.goal and self.kind in ("main", "side") and not self.pending and not self.handed:
+                self.body.hands.release()
+                key = self._scope()
+                self._route_failed()
+                if self.toured:
+                    self.tried_routes.add("附近繞路")
+                choice = self.memory.choose(key, self.tried_routes)
+                if choice:
+                    self.attempt = key, choice
+                    self.tried_routes.add(choice)
+                    self.run.trace("尋路策略", self.sort, choice)
+                    if choice == "附近繞路":
+                        return self._look_around(False, reason="走不到任務標記的位置")
+                    return self._help(view, "走不到任務標記的位置")
             if self.retried and not self.toured:               # 重新傳送過還是走不到：附近可能有電梯、升降台或要打開的門
                 return self._look_around(False, reason="走不到任務標記的位置")
             return self._help(view, "走不到任務標記的位置")
         return True
+
+    def _route_failed(self):
+        if self.attempt and self.memory and not self.handed:
+            self.memory.outcome(*self.attempt, False)
+        self.attempt = None
 
     def _retry(self, view, mark):
         """走不到標記、在附近找路的時候，互動過一樣東西（電梯、開門）：往標記再走走看，比剛才近五公尺就是走得通了，不然回去繼續找。"""
@@ -1427,6 +1476,8 @@ class Quests:
             self.used[self.puzzle] = 0                         # 沒有人可以問：回去打開機關來解
             return True
         self.run.say("附近走過一圈了，沒有找到")
+        if self.attempt and self.attempt[1] == "附近繞路":
+            self._route_failed()
         return True if tour.blind else self._help(view, tour.reason)
 
     def _no_mark(self, view):
@@ -1635,8 +1686,18 @@ class Quests:
         way = riddle(self.goal, self.puzzle or self.last, view.joined() if view.map is None else "", self.name)       # 公開攻略和遊戲教學寫的解法
         self.run.say(reason)
         self.run.moment(view, f"{reason}：{self.words}")
+        if self.memory:
+            self.body.reference.compare(view, self.name or self.title)
         mode = offline.identify(view.title() if view.map is None else "", self.goal, self.puzzle, self.last, self.name)
         hint = next((text for start, text in HINTS.items() if reason.startswith(start)), "") + (f"這種機關的解法：{way}。" if way else "")
+        if self.memory:
+            hint += self.memory.summary(self._scope())
+        if "凯西迪" in fold(self.words) and "机械聚落" in fold(self.place + self.words):
+            hint += "若目標很近卻有高低差，先找東南綠色補給點，再向西繞帳篷右側靠近營火。"
+        if "跟随小飞" in fold(self.words):
+            hint += "先查互動提示和追蹤狀態，勿反覆靠近和退出。"
+        if hint:
+            self.run.trace("任務提示", self.sort, hint[:160])
         solved = False
         if mode:
             self.run.say("在本機辨識機關")

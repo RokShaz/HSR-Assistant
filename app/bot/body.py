@@ -1,4 +1,6 @@
 """把眼睛和手接在一起：看一張圖、點一個字、等畫面變化。所有玩法都透過這裡動作。"""
+import time
+
 from . import clock
 from .feedback import Screen, count_changed, same_place, same_window
 from .ocr import Text
@@ -123,11 +125,13 @@ class Body:
         began, waited, covered = clock.now(), 0, None
         while True:
             self.run.check()
+            captured = time.monotonic()
             image, cover = self.hands.grab()
             if image is not None:
                 if image.shape[1] != self.layout.w:
                     self.layout = self.hands.layout = type(self.layout)(image.shape[1])
                 view = View(image, self.layout, self.reader, cover)
+                view.captured_at = captured
                 if not view.bars:
                     self.framed = False
                 elif not self.framed:

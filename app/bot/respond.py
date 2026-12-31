@@ -143,6 +143,9 @@ class Responder:
 
     def _fight(self, view):
         now, self.odd = clock.now(), 0
+        reference = getattr(self.body, "reference", None)
+        if reference is not None:
+            reference.observe(view, now)
         if not self.fight_since:
             self.fight_since = now
             self.run.say("戰鬥中")
@@ -356,14 +359,14 @@ class Responder:
         # 戰鬥結果
         if view.has(W.LOST):
             self.losses += 1
-            self._fight_over()
+            self._fight_over("戰敗")
             self.run.say("這場打輸了")
             self._dismiss(view)
             body.sleep(1.5)
             return "lost"
         if self.fight_since and view.has(W.WON):
             self.wins += 1
-            self._fight_over()
+            self._fight_over("勝利")
         if self.event and deployment.board(view):
             self._fight_over()
             return "deployment"
@@ -530,7 +533,10 @@ class Responder:
         leave = self.body.button(view, W.LEAVE_STAGE, .6)
         return leave if leave and (view.has(W.WON) or self.body.button(view, W.AGAIN)) else None
 
-    def _fight_over(self):
+    def _fight_over(self, result="結束未確認"):
+        reference = getattr(self.body, "reference", None)
+        if reference is not None:
+            reference.finish(result)
         if self.fight_since:
             self.fights += 1
             self.run.say("戰鬥結束")
