@@ -156,6 +156,8 @@ class Agent:
     def start(self, title, goal, hint=""):
         """換一個目標。title 是筆記的名字（同一個活動下次接著用）。"""
         self.title, self.goal, self.hint = title, goal, hint
+        self.lumine_server = None
+        self.cursor = None
         self.past = []              # 最近做過的事和結果
         self.noted = 0              # 筆記寫到第幾筆紀錄為止。只給 AI 看最近 SHOWN 筆，更早的沒寫進筆記就忘了
         self.refused = []           # 上次寫的筆記為什麼沒有存（不合格式）。合格的一份寫進來之前每次都提醒
@@ -212,6 +214,8 @@ class Agent:
         if self.blocked >= 4:         # 每問一次都要花玩家的錢，一直輪不到動手就不要再問
             self.why, self.blocked = "AI 想好的時候，畫面每次都已經變了", 0
             return "tired"
+        if getattr(self.helper, "lumine", False):
+            return self._lumine(view)
         w, h = self.helper.shrink(view.w, view.h)
         k = view.w / w
         texts = [t for t in view.texts if fold(t.text)][:90]
@@ -271,6 +275,89 @@ class Agent:
         if not acted:
             self.before = None        # 什麼都沒做，畫面變了也不是這一步的結果
         self.body.sleep(.7)
+        return None
+
+    def _lumine(self, view):
+        from .lumine import Server, decode, drive
+
+        def sensitive(frame):
+            whole = frame.joined()
+            return (W.payment(frame.texts) or W.consent(whole, "") or W.unsafe_confirmation(whole)
+                    or W.event_cost(whole, frame.texts) or W.deal(whole) or W.asks(whole)
+                    or any(word in whole for word in ("密码", "验证码", "登录", "登入", "同意", "充值")))
+
+        body, hands = self.body, self.body.hands
+        body.run.check()
+        if not self.ready or not hands.front() or view.dark or view.dim or sensitive(view):
+            self.why = "畫面需要玩家確認或未就緒，未傳送給 Lumine 2"
+            return "player"
+        page = _Page(view)
+        pauses = body.pauses
+        world = view.map is not None
+        try:
+            if self.lumine_server is None:
+                server = Server(self.helper.url)
+                server.start(self.goal, self.hint)
+                self.lumine_server = server
+                self.run.say("Lumine 2 已連線，開始處理目前目標")
+            image = view.image
+            if world:
+                self.cursor = None
+            else:
+                x, y = self.cursor or (view.w // 2, view.h // 2)
+                image = image.copy()
+                image[y-5:y+6, x-1:x+2] = (255, 0, 255)
+                image[y-1:y+2, x-5:x+6] = (255, 0, 255)
+            body.run.check()
+            self.helper.left -= 1
+            self.helper.used += 1
+            self.turns += 1
+            dx, dy, keys = decode(self.lumine_server.predict(image))
+            body.run.check()
+            current = body.look()
+            page.check(current, not world)
+            if (body.pauses != pauses or not hands.front() or (current.map is not None) != world
+                    or sensitive(current)):
+                raise _Recheck("操作前畫面或焦點改變")
+            held = set.union(*keys)
+            body.run.check()
+            if "lb" in held:
+                if world or not self.cursor:
+                    raise _Recheck("未定位介面游標，略過點擊")
+                note = self._act(current, {"x": x, "y": y}, "tap", [], 1, page)
+                self.cursor = None
+            elif held & {"esc", "escape"}:
+                note = self._act(current, {}, "back", [], 1, page)
+                self.cursor = None
+            elif world:
+                if dy and not dx and not held:
+                    raise _Recheck("不支援垂直轉向")
+                drive(body, keys, dx)
+                note = f"移動 {''.join(sorted(held))}，水平位移 {dx}"
+            elif held:
+                raise _Recheck("介面上不執行移動鍵")
+            else:
+                scale = max(1, view.w / 1280, view.h / 720)
+                x, y = round(x + dx * scale), round(y + dy * scale)
+                if not (6 <= x < view.w - 6 and 6 <= y < view.h - 6):
+                    raise _Recheck("游標超出遊戲")
+                self.cursor = (x, y)
+                note = f"游標 {x}, {y}"
+        except _Recheck as error:
+            self.cursor = None
+            self.blocked += 1
+            self.run.say(str(error))
+            return None
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+            self.lumine_server = self.cursor = None
+            self.bad += 1
+            self.why = f"Lumine 2 連線或動作無效（{type(error).__name__}），未繼續操作"
+            self.run.say(self.why)
+            return "tired" if self.bad >= 3 else None
+        self.bad = self.blocked = 0
+        self.before, self.page = self._small(view), page
+        self.past.append("- " + note)
+        self.run.trace("Lumine 2", self.turns, note)
         return None
 
     def _failed(self, error):

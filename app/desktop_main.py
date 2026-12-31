@@ -31,6 +31,13 @@ def run():
     except OSError as error:
         raise RuntimeError("調度台的連接埠已被占用。請先結束先前的調度台或背景模式。") from error
     try:
+        if os.environ.get("LOCALAPPDATA"):
+            from bot.lumine import launch
+            try:
+                if launch(engine.settings["ai"], Path(os.environ["LOCALAPPDATA"])):
+                    engine.say("正在啟動 Lumine 2，首次預熱可能需要一分鐘。結束服務請關閉模型視窗。")
+            except (OSError, ValueError):
+                engine.say("Lumine 2 啟動失敗，仍可使用本機流程")
         process = subprocess.Popen([str(ui / "MFAAvalonia.exe")], cwd=ui, env=environment(ROOT))
         phone.sync()
         threading.Thread(target=engine.watch, daemon=True).start()

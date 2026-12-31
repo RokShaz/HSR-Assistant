@@ -35,6 +35,9 @@ class Pilot:
         self.body = Body(hands, reader, run)
         ai = settings.get("ai") or {}
         self.helper = Helper(ai.get("key"), ai.get("model"), ai.get("url"), on=ai.get("on"), limit=ai.get("limit") or 400)
+        if self.helper.lumine and self.helper.ready and self.helper.test():
+            self.helper.on = False
+            run.say("Lumine 2 未就緒，這輪沿用本機流程，下次任務再連線")
         self.respond = Responder(self.body)
         self.chores = Chores(self.body)
         self.drilled = 0          # 主線打輸後已經補強過幾次
@@ -179,6 +182,8 @@ class Pilot:
 
     def bill(self):
         """這次問了 AI 幾次、用了多少 token，給玩家對帳。沒用到回傳空的。"""
+        if self.helper.lumine and self.helper.used:
+            return f"Lumine 2 本機推理請求 {self.helper.used} 次"
         sent, got = self.helper.tokens
         return f"這次問了 AI {self.helper.used} 次，約 {(sent + got) / 1000:.0f} 千 token" if self.helper.used else ""
 

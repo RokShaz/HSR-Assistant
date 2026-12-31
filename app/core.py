@@ -149,6 +149,10 @@ class Base:
         settings = _startup_object(self.user / "settings.json", self.backup)
         state = _startup_object(self.user / "state.json", self.backup)
         self.settings = merged(DEFAULTS, settings)
+        # Migrate only the untouched 4.9 desktop profile. An explicit Lumine2
+        # opt-out, a custom provider and every mobile profile are preserved.
+        if self.kind == "desk" and self.settings["ai"] == DEFAULTS["ai"]:
+            self.settings["ai"].update(on=True, model="Lumine2", url="http://127.0.0.1:8000")
         self.state = state if state is not None else {}
         recovered = [name for name, data in (("設定", settings), ("執行狀態", state)) if data is None]
         self.startup_notice = ""
@@ -366,7 +370,7 @@ class Base:
         """用存好的金鑰試一次，不行就說原因。"""
         from bot.ai import Helper
         ai = self.settings["ai"]
-        if not ai["key"]:
+        if not ai["key"] and ai["model"].casefold() != "lumine2":
             raise Problem("還沒有填金鑰")
         why = Helper(ai["key"], ai["model"], ai["url"]).test()
         if why:
@@ -375,6 +379,13 @@ class Base:
     def update(self, changes):
         with self.lock:
             fresh = merged(self.settings, clean(changes, self.guide))
+            ai = fresh["ai"]
+            if "ai" in changes and ai["model"].casefold() == "lumine2":
+                from bot.lumine import port
+                try:
+                    port(ai["url"])
+                except ValueError as error:
+                    raise Problem("Lumine 2 需要本機網址 http://127.0.0.1:8000") from error
             if isinstance(changes.get("skins"), dict):
                 fresh["skins"] = {cid: key for cid, key in changes["skins"].items() if cid in self.guide["characters"]
                                   and isinstance(key, str) and re.fullmatch(r"\w{1,60}", key)}

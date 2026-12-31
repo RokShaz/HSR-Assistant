@@ -49,6 +49,9 @@ def reason(error):
 class Helper:
     def __init__(self, key="", model="claude-haiku-5-5", url="", on=True, limit=400, send=None):
         self.key, self.model, self.url = (key or "").strip(), (model or "").strip(), (url or "").strip().rstrip("/")
+        self.lumine = self.model.casefold() == "lumine2"
+        if self.lumine:
+            self.key = ""  # Never forward another provider's credentials.
         found = re.search(r"\bwrkspc_\w+", self.key)           # 整個組織共用的 Claude 金鑰還要說是哪個工作區，接在金鑰後面填
         self.space = found.group() if found else ""
         self.key = self.key.replace(self.space, "").strip() if found else self.key
@@ -57,7 +60,7 @@ class Helper:
 
     @property
     def ready(self):
-        return bool(self.on and self.key and self.model and self.left > 0)
+        return bool(self.on and (self.url if self.lumine else self.key) and self.model and self.left > 0)
 
     # ---- 連線 ----
 
@@ -83,6 +86,10 @@ class Helper:
     def test(self):
         """存好金鑰之後試一次：送一張很小的圖。可以用回傳空字串，不行回傳原因。"""
         try:
+            if self.lumine:
+                from .lumine import Server
+                Server(self.url).health()
+                return ""
             self.ask("這是連線測試，回覆 OK 就好。", base64.b64decode(DOT), "回覆 OK。")
             return ""
         except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError, TypeError) as error:
@@ -90,6 +97,8 @@ class Helper:
 
     def ask(self, text, picture, rules):
         """送一張 PNG 和一段話，回傳 AI 的文字。"""
+        if self.lumine:
+            raise ValueError("Lumine 2 只接受遊戲動作請求")
         data = base64.b64encode(picture).decode("ascii")
         self.left -= 1
         self.used += 1

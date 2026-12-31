@@ -362,7 +362,7 @@ async function tryAI() {
   try {
     const r = await fetch("/api/ai", {method:"POST", headers:{"Content-Type":"application/json","X-HSR":"1"}, body:"{}"});
     const j = await r.json().catch(() => ({}));
-    say(r.ok ? "連得上，可以用了。" : "現在不能用：" + (j.error || "沒有回應，再試一次"));
+    say(r.ok ? (isLumine(S.settings.ai) ? "Lumine 2 服務已就緒，尚未測試遊戲操作。" : "連得上，可以用了。") : "現在不能用：" + (j.error || "沒有回應，再試一次"));
   } catch { say(lost()); }
 }
 function toast(text) {
@@ -540,7 +540,7 @@ function drawMore() {
   const act = (id, name, note, dis = own) => `<li><span><b>${name}</b><small>${note}</small></span><button class="btn" data-act="start" data-v="${id}" ${dis}>開始</button></li>`;
   put("more", `
   <section><h3>劇情與強化</h3><ul class="acts">
-  ${act("main", "主線", "追蹤、傳送、走路、對話、開自動戰鬥，一個任務接一個。遇到機關" + (S.settings.ai.on && S.settings.ai.has_key ? "先問 AI，不行才請你來" : "會停下來請你解，解完自己接著跑"))}
+  ${act("main", "主線", "追蹤、傳送、走路、對話、開自動戰鬥，一個任務接一個。遇到機關" + (S.settings.ai.on && aiConfigured(S.settings.ai) ? "先問 AI，不行才請你來" : "會停下來請你解，解完自己接著跑"))}
   ${act("side", "支線", "冒險任務、同行任務")}
   ${act("nonmain", "支線與續聞", "只選冒險任務、同行任務、開拓續聞。辨認不出任務時會停下重選。")}
   ${act("grow", "強化角色", plan ? `照養成順序升等級、光錐、行跡，再套用遊戲推薦的遺器` : "要先讀取角色，才知道先養誰", plan ? own : "disabled")}</ul></section>
@@ -556,7 +556,9 @@ function drawMore() {
 const JADE = [["claims","領星瓊","兌換碼、成就、行動摘要、開拓歷程、簽到、活動頁的獎勵和角色試用"],["events","玩活動","限時活動先玩，再照划算的順序玩常時傳略"],["chests","開寶箱","照官方互動地圖排路線，一個一個走過去開"]];
 const sum = list => list.reduce((n, c) => n + c.left, 0), total = list => sum(list).toLocaleString();
 const until = d => d == null ? "" : d >= 1 ? `還有 ${Math.floor(d)} 天` : `再 ${Math.max(1, Math.round(d * 24))} 小時就結束`;
-const needAI = () => !(S.settings.ai.on && S.settings.ai.has_key);
+const isLumine = ai => (ai.model || "").trim().toLowerCase() === "lumine2";
+const aiConfigured = ai => isLumine(ai) ? !!ai.url : ai.has_key;
+const needAI = () => !(S.settings.ai.on && aiConfigured(S.settings.ai));
 function drawJade() {
   if (!S || !jade) return;
   const off = busy() || onPhone() && S.env.code !== "ok" ? "disabled" : "", cards = [...jade.cards].sort((a, b) => b.left / (b.hours || 4) - a.left / (a.hours || 4));
@@ -646,7 +648,7 @@ function drawSetup() {
   ${part("主線和支線", sw("story.skip", "跳過劇情", "開啟時通常用遊戲預設的選擇。「支線與續聞」讀到分支警告時會停下來。關掉時逐句前進，仍會自動選對話。", s.story.skip))}
   ${phone ? part("讀取角色", sw("read.relics", "每個人的遺器都細讀", "關掉的話只細讀隊伍會用到的人，其他人會跳過，比較快", s.read.relics) + sw("read.quick", "只重讀有變的人", "等級、數值和光錐都跟上次一樣的人，直接沿用上次的資料。覺得資料不對時關掉，會整個重讀", s.read.quick)) : ""}
   ${part("強化角色", `<div class="field"><div class="row"><select class="grow" data-set="grow.scope" data-f="scope" aria-label="要強化誰"><option value="team" ${s.grow.scope === "team" ? "selected" : ""}>只養隊伍裡的和設成優先的</option><option value="all" ${s.grow.scope === "all" ? "selected" : ""}>照順序養所有角色</option></select></div></div>${GROW.map(([k, n, t]) => sw("grow." + k, n, t, s.grow[k])).join("")}`)}
-  ${phone || here ? part("請 AI 看畫面", `<p>不填也能用，遇到機關和小遊戲會停下來等你。填了之後，會把那時的遊戲畫面傳給你選的 AI，照它說的一步步操作，費用從你的 AI 帳號扣。</p>${sw("ai.on", "卡住、機關和小遊戲先問 AI", ai.has_key ? "" : "要先填金鑰", ai.on)}<div class="field"><label class="name" for="aikey">API 金鑰</label><input type="password" id="aikey" data-ai="key" data-f="aikey" autocomplete="off" placeholder="${ai.has_key ? "已經存好，要換再填" : "只存在這" + (phone ? "支手機" : "台電腦")}"><small style="margin-top:.35rem">Claude 的訂閱和 API 是分開的，金鑰要到 Claude Console 申請。</small><label class="name" for="aimodel">模型</label><input type="text" id="aimodel" data-ai="model" data-f="aimodel" value="${esc(ai.model)}" autocomplete="off"><label class="name" for="aiurl">網址</label><input type="url" id="aiurl" data-ai="url" data-f="aiurl" value="${esc(ai.url)}" placeholder="用 Claude 就留空；其他家填 OpenAI 相容的網址" autocomplete="off"><label class="name" for="ailimit">跑一次最多問幾次</label><select id="ailimit" data-set="ai.limit" data-f="ailimit">${[...new Set([100,200,400,800,1600,ai.limit])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === ai.limit ? "selected" : ""}>${n} 次</option>`).join("")}</select><small style="margin-top:.35rem">每問一次會傳一張圖，大約 3 千個 token。</small><div class="row"><button class="btn" data-act="ai">儲存</button>${ai.has_key ? `<button class="btn" data-act="tryai">測試</button><button class="btn" data-act="noai">刪掉金鑰</button>` : ""}</div><small id="aisay" role="status" style="margin-top:.5rem"></small></div>`) : ""}
+  ${phone || here ? part("請 AI 看畫面", `<p>啟用後，卡關或小遊戲會傳送遊戲截圖給選定的服務。雲端 API 可能收費。已辨識的機關保留本機處理。</p><button type="button" class="btn" data-act="lumine">填入 Lumine 2 設定</button><p>需另啟專用模型服務。手機請先在電腦執行 adb reverse tcp:8000 tcp:8000。PC 預設啟用，手機請儲存後開啟下方開關。每個新目標會重設模型記憶。</p>${sw("ai.on", "卡關與小遊戲請 AI 協助", aiConfigured(ai) ? "" : "請先設定服務", ai.on)}<div class="field"><label class="name" for="aikey">API 金鑰</label><input type="password" id="aikey" data-ai="key" data-f="aikey" autocomplete="off" placeholder="${ai.has_key ? "已經存好，要換再填" : "只存在這" + (phone ? "支手機" : "台電腦")}"><small style="margin-top:.35rem">Lumine 2 不用金鑰，原有金鑰不會傳給它。Claude 的訂閱和 API 分開計費。</small><label class="name" for="aimodel">模型</label><input type="text" id="aimodel" data-ai="model" data-f="aimodel" value="${esc(ai.model)}" autocomplete="off"><label class="name" for="aiurl">網址</label><input type="url" id="aiurl" data-ai="url" data-f="aiurl" value="${esc(ai.url)}" placeholder="用 Claude 就留空；其他家填 OpenAI 相容的網址" autocomplete="off"><label class="name" for="ailimit">跑一次最多問幾次</label><select id="ailimit" data-set="ai.limit" data-f="ailimit">${[...new Set([100,200,400,800,1600,ai.limit])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === ai.limit ? "selected" : ""}>${n} 次</option>`).join("")}</select><small style="margin-top:.35rem">每次傳送一張圖。Lumine 2 使用本機連接埠，測試只檢查服務狀態。</small><div class="row"><button class="btn" data-act="ai">儲存</button>${aiConfigured(ai) ? `<button class="btn" data-act="tryai">測試</button>` : ""}${ai.has_key ? `<button class="btn" data-act="noai">刪掉金鑰</button>` : ""}</div><small id="aisay" role="status" style="margin-top:.5rem"></small></div>`) : ""}
   ${part("每天自動發車", `<div class="field"><small>${phone ? "須保持調度台、Shizuku 和虛擬螢幕運作，且遊戲可見。倒數期間可在總覽按停止，未連線時略過本次排程。" : "電腦要開著、不能鎖定螢幕，調度台的視窗也要開著。"}</small><div class="row"><input type="time" data-f="time" id="time" value="${esc(s.schedule || "04:30")}" aria-label="發車時間"><button class="btn" data-act="schedule">${s.schedule ? "改成這個時間" : "打開"}</button>${s.schedule ? `<button class="btn" data-act="unschedule">關閉</button>` : ""}</div></div>`)}
   ${phone ? "" : part("養成素材怎麼刷", `<div class="field"><div class="row"><select class="grow" data-set="farm" data-f="farm" aria-label="養成素材怎麼刷"><option value="auto" ${s.farm === "auto" ? "selected" : ""}>自動排（不用進遊戲設定）</option><option value="target" ${s.farm === "target" ? "selected" : ""}>照遊戲裡的培養目標</option></select></div><small style="margin-top:.5rem">自動排看不到背包，次數用估的。培養目標會扣掉背包已有的，比較準，但每換一個角色要自己在遊戲裡設一次。</small></div>`)}
   ${phone ? "" : part("開拓者", `<div class="field"><div class="chips">${[["caelus","穹（男）"],["stelle","星（女）"]].map(([v, n]) => `<label><input type="radio" name="hero" data-set="trailblazer" data-f="hero${v}" value="${v}" ${s.trailblazer === v ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>`)}
@@ -819,10 +821,19 @@ document.addEventListener("click", async ev => {
   if (act === "share-summary") return sendReport("summary");
   if (act === "share-full") return sendReport("full");
   if (act === "reports") return post("/api/reports");
+  if (act === "lumine") {
+    $("#aimodel").value = "Lumine2";
+    $("#aiurl").value = "http://127.0.0.1:8000";
+    $("#aikey").value = "";
+    return toast("已填入，請按儲存");
+  }
   if (act === "ai") {
     const box = {}; document.querySelectorAll("[data-ai]").forEach(i => { if (i.dataset.ai !== "key" || i.value.trim()) box[i.dataset.ai] = i.value; });
-    if (box.key) box.on = true;
-    return post("/api/settings", {ai:box}).then(ok => { if (ok) { drawn.setup = null; drawSetup(); toast("存好了"); if (box.key || S.settings.ai.has_key) tryAI(); } });
+    if (isLumine(box)) {
+      delete box.key;
+      if (!isLumine(S.settings.ai) || box.url !== S.settings.ai.url) box.on = !onPhone();
+    } else if (box.key) box.on = true;
+    return post("/api/settings", {ai:box}).then(ok => { if (ok) { drawn.setup = null; drawSetup(); toast("存好了"); if (isLumine(box) || box.key || S.settings.ai.has_key) tryAI(); } });
   }
   if (act === "tryai") return tryAI();
   if (act === "noai") return post("/api/settings", {ai:{key:"", on:false}}).then(ok => ok && toast("金鑰刪掉了"));
