@@ -415,7 +415,7 @@ const virtual = () => onPhone() && S?.env.screen === "active";
 function screenPanel(){
   const state=S.env.screen, live=virtual(), closed=state==="lost";
   const labels={
-    offline:"尚未連接。請先在 Shizuku 以 ADB 方式啟動服務，再回到這裡。",
+    offline:"尚未連接，任務尚未開始。請先在 Shizuku 以 ADB 方式啟動服務，再回到這裡。若雲手機在開啟無線偵錯後斷線，請先重連並核對開關，不要連續重試。確認串流穩定、服務執行中再授權。",
     adb:"僅支援 ADB 模式，請改用無線偵錯啟動 Shizuku。",
     old:"需要 Shizuku 13 或以上版本。",
     permission:"服務已連線。授權後，本 App 可使用 ADB 層級的權限來建立螢幕與啟動遊戲。只授權你信任的版本。",
