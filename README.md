@@ -6,9 +6,9 @@
 
 用畫面辨識安排《崩壞：星穹鐵道》的日常、體力與領獎任務。
 
-[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Windows-x64.zip)
-[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Android-arm64.apk)
-[![版本](https://img.shields.io/badge/4.9.0-beta.8-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.8)
+[![Windows x64](https://img.shields.io/badge/Windows_10%2F11-x64-1856a8)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Windows-x64.zip)
+[![Android 11+](https://img.shields.io/badge/Android_11%2B-arm64-187855)](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Android-arm64.apk)
+[![版本](https://img.shields.io/badge/4.9.0-beta.9-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.9)
 [![授權](https://img.shields.io/badge/license-AGPL--3.0-424b5a)](LICENSE)
 
 [下載與安裝](#下載與安裝) · [介面預覽](#介面預覽) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
@@ -17,14 +17,14 @@
 
 ## 下載與安裝
 
-| 平台 | 4.9 Beta 3 | 啟動方式 |
+| 平台 | 4.9 Beta 9 | 啟動方式 |
 | --- | --- | --- |
-| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
-| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/HSR-Auto-Android-arm64.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
+| Windows 10／11 x64 | **[下載 Windows 整合包](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Windows-x64.zip)** | 完整解壓，雙擊最外層的 `start.bat` |
+| Android 11 以上，arm64-v8a | **[下載 Android APK](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/HSR-Auto-Android-arm64.apk)** | 在手機上安裝，開啟「星鐵調度台」 |
 
 Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下載面板、匯入設定或安裝這兩個執行環境。
 
-[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.8) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.8/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
+[版本說明與所有檔案](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.9) · [SHA-256 校驗檔](https://github.com/RokShaz/HSR-Assistant/releases/download/v4.9.0-beta.9/SHA256SUMS.txt) · [歷次發行](https://github.com/RokShaz/HSR-Assistant/releases)
 
 ## 程式內更新
 
@@ -106,7 +106,7 @@ Windows 程式內更新會保留 `userdata` 及 `mfa/config`。Android 同套件
 
 **需要 MirrorChyan 或 AI 金鑰嗎？**
 
-目前直接從 GitHub 免費下載，MirrorChyan 尚未啟用。AI 畫面辨識可自行選擇，開啟後截圖會傳送給指定服務，可能產生費用。
+目前直接從 GitHub 免費下載，MirrorChyan 尚未啟用。Windows 預設啟用 [Lumine 2](docs/lumine2.md)，權重及 GPU 服務需另外安裝，未就緒時沿用本機流程。Android 可手動啟用。開啟 AI 後畫面會傳給指定服務，使用雲端 API 可能產生費用。
 
 ## 回報與開發
 
