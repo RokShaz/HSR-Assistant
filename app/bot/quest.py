@@ -83,6 +83,7 @@ class Quests:
         self.respond = Responder(body, skip_story)
         self.walker = Walker(body)
         self.memory = None
+        self.attempt, self.tried_routes = None, set()
         self.on_loss = on_loss
         self.allowed_titles = None  # 可選的任務清單，只縮小範圍，不改變任務類別
         self.goal, self.name = "", ""            # goal：現在這一步寫什麼（折成簡體；不含任務名稱和下面那行連結）
@@ -761,6 +762,7 @@ class Quests:
         self._fresh()
 
     def _fresh(self):
+        self.attempt, self.tried_routes = None, set()
         self.compass_tried = self.flux_tried = self.tablet_tried = False
         self.offline_tried = set()
         self.empty = self.arrived = self.asked = self.lost = self.gone = self.trips = self.meters = self.heard = 0
@@ -968,6 +970,10 @@ class Quests:
         self.run.count(self.sort, outcome, note, acted=bool(self.proof))
         if self.memory:
             self.memory.record(self._scope(), outcome, note, self.proof)
+            if self.attempt and outcome in (steps.DONE, steps.FAILED) and not self.handed:
+                key, action = self.attempt
+                self.memory.outcome(key, action, outcome == steps.DONE)
+            self.attempt = None
 
     def _sort(self):
         """這一步是哪一類、多久沒進展算卡住。先一行一行查遊戲資料的對照表，查不到再看整句的動詞（steps.py）。"""
@@ -1128,10 +1134,29 @@ class Quests:
             return self._near(view)
         self.following = None
         if state == "stuck":
+            if self.memory and self.goal and self.kind in ("main", "side") and not self.pending and not self.handed:
+                self.body.hands.release()
+                key = self._scope()
+                self._route_failed()
+                if self.toured:
+                    self.tried_routes.add("附近繞路")
+                choice = self.memory.choose(key, self.tried_routes)
+                if choice:
+                    self.attempt = key, choice
+                    self.tried_routes.add(choice)
+                    self.run.trace("尋路策略", self.sort, choice)
+                    if choice == "附近繞路":
+                        return self._look_around(False, reason="走不到任務標記的位置")
+                    return self._help(view, "走不到任務標記的位置")
             if self.retried and not self.toured:               # 重新傳送過還是走不到：附近可能有電梯、升降台或要打開的門
                 return self._look_around(False, reason="走不到任務標記的位置")
             return self._help(view, "走不到任務標記的位置")
         return True
+
+    def _route_failed(self):
+        if self.attempt and self.memory and not self.handed:
+            self.memory.outcome(*self.attempt, False)
+        self.attempt = None
 
     def _retry(self, view, mark):
         """走不到標記、在附近找路的時候，互動過一樣東西（電梯、開門）：往標記再走走看，比剛才近五公尺就是走得通了，不然回去繼續找。"""
@@ -1441,6 +1466,8 @@ class Quests:
             self.used[self.puzzle] = 0                         # 沒有人可以問：回去打開機關來解
             return True
         self.run.say("附近走過一圈了，沒有找到")
+        if self.attempt and self.attempt[1] == "附近繞路":
+            self._route_failed()
         return True if tour.blind else self._help(view, tour.reason)
 
     def _no_mark(self, view):

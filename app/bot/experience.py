@@ -45,3 +45,35 @@ class Experience:
                 if isinstance(item, dict) and item.get("result") == steps.FAILED:
                     lines.append("上次未通過：" + str(item.get("detail", ""))[:70])
         return "。".join(lines)
+
+    def outcome(self, key, action, success):
+        """A contextual bandit with a sliding reward window per allowed action."""
+        if action not in ("附近繞路", "原有求助") or type(success) is not bool:
+            return
+        row = self.rows.get(key)
+        if not isinstance(row, dict):
+            row = {}
+        policy = row.get("policy")
+        if not isinstance(policy, dict):
+            policy = {}
+        rewards = policy.get(action)
+        policy[action] = ((rewards if isinstance(rewards, list) else []) + [int(success)])[-20:]
+        row["policy"] = policy
+        self.rows[key] = row
+        self.record(key, "策略驗證" if success else "策略未通過", action)
+
+    def choose(self, key, tried):
+        # Smoothed reward estimates plus an uncertainty bonus. Never repeat an
+        # unsuccessful action within the same step, even if it used to work.
+        import math
+        row = self.rows.get(key)
+        policy = row.get("policy") if isinstance(row, dict) else None
+        available = [a for a in ("原有求助", "附近繞路") if a not in tried]
+        if not available:
+            return None
+
+        def score(action):
+            values = policy.get(action) if isinstance(policy, dict) else None
+            rewards = [i for i in values[-20:] if type(i) is int and i in (0, 1)] if isinstance(values, list) else []
+            return (1 + sum(rewards)) / (2 + len(rewards)) + .2 / math.sqrt(len(rewards) + 1)
+        return max(available, key=score)

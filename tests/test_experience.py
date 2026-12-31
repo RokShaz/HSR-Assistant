@@ -86,3 +86,33 @@ class LocalReference(unittest.TestCase):
         ref.run.say.assert_called_once()
         ref.finish("結束未確認")
         self.assertEqual(len(ref.ledger["bosses"][fold("卡芙卡")]), 2)
+
+
+class FeedbackTests(unittest.TestCase):
+    def test_reward_learning(self):
+        memory = Experience(Ledger(), "desk")
+        self.assertEqual(memory.choose("key", set()), "原有求助")
+        memory.outcome("key", "原有求助", False)
+        self.assertEqual(memory.choose("key", set()), "附近繞路")
+        memory.outcome("key", "附近繞路", True)
+        self.assertEqual(memory.choose("key", {"附近繞路"}), "原有求助")
+        self.assertIsNone(memory.choose("key", {"附近繞路", "原有求助"}))
+        self.assertEqual(memory.choose("other", set()), "原有求助")
+        for _ in range(23):
+            memory.outcome("key", "原有求助", True)
+        self.assertEqual(len(memory.rows["key"]["policy"]["原有求助"]), 20)
+
+    def test_verified_transition_only(self):
+        from bot.quest import Quests
+        for how, human, expected in [("blank", False, None), ("next", True, None),
+                                     ("switched", False, None), ("next", False, [1])]:
+            quest = Quests(Mock())
+            quest.memory = Experience(Ledger(), "desk")
+            quest.kind, quest.name, quest.goal = "side", "任務", "前往"
+            quest.sort, quest.known = steps.WALK, True
+            quest.proof.add(steps.ARRIVED)
+            quest.handed = human
+            key = quest._scope()
+            quest.attempt = key, "附近繞路"
+            quest._ended(how)
+            self.assertEqual(quest.memory.rows[key].get("policy", {}).get("附近繞路"), expected)
