@@ -1678,6 +1678,24 @@ class Quests:
 
     # ---- 求助 ----
 
+    def _route_note(self):
+        """只提示目前已確認的章節，重連後不以舊任務清單覆蓋追蹤欄。"""
+        if self.pending or self.blank is not None or not self.goal:
+            return ""
+        title = fold(self.title or self.name)
+        if "寻人记" not in title:
+            return ""
+        if "冷暖岁月" in title:
+            return "室內追蹤兩次無反應就從任務清單按前往，再確認地圖前往。歌德賓館繞開石柱，花店走右側電車坡道。先核對目標和距離再移動。"
+        if "旧日重现" not in title:
+            return ""
+        goal = fold(self.goal)
+        if "了解被忘却的往事" in goal:
+            return "已進入戰後步驟，先核對新標記與附近互動，不要重走尋找尤利安的路線。"
+        if "尤利安" in goal and "磐岩镇" in fold(self.place) and 23 <= self.meters <= 33:
+            return "若前方是藍色貨櫃，往右前繞過再直走，左前方礦石堆旁找尤利安。"
+        return ""
+
     def _help(self, view, reason, passed=None):
         """機關只在本機處理。一般非機關的求助保留原設定。"""
         self.body.hands.release()
@@ -1694,8 +1712,9 @@ class Quests:
             hint += self.memory.summary(self._scope())
         if "凯西迪" in fold(self.words) and "机械聚落" in fold(self.place + self.words):
             hint += "若目標很近卻有高低差，先找東南綠色補給點，再向西繞帳篷右側靠近營火。"
-        if "寻人记" in fold(self.name + self.title) and "冷暖岁月" in fold(self.name + self.title):
-            hint += "室內追蹤兩次無反應就從任務清單按前往，再確認地圖前往。歌德賓館繞開石柱，花店走右側電車坡道。先核對目標和距離再移動。"
+        route = self._route_note() if view.map is not None and not mode else ""
+        if route:
+            hint = route + hint
         if "跟随小飞" in fold(self.words):
             hint += "先查互動提示和追蹤狀態，勿反覆靠近和退出。"
         if hint:
@@ -1723,6 +1742,8 @@ class Quests:
         self.alone = True
         name = self.name or "目前的任務"
         text = f"這裡要你動一下手：{way}（{name}，{reason}）" if way else f"{reason}。這裡要你動一下手：{name}"      # 牌子只有三行，解法放前面
+        if route and not way:
+            text = route + " " + text
         self.handed = True                                     # 這一步不算自己做完的
         try:
             self.run.ask(text, lambda: passed(self.body.look()), minutes=minutes)

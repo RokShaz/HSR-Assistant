@@ -1128,3 +1128,25 @@ class WhichFloor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class OldDaysRoute(unittest.TestCase):
+    def setUp(self):
+        q = self.q = Quests(Mock())
+        q.title, q.name = "尋人記・舊日重現", "尋人記・冷暖歲月"
+        q.goal, q.place, q.meters = "尋找尤利安", "磐岩鎮", 28
+
+    def test_container(self):
+        self.assertIn("藍色貨櫃", self.q._route_note())
+        self.q.meters = 64
+        self.assertFalse(self.q._route_note())
+
+    def test_after_battle(self):
+        for goal in ("瞭解被忘卻的往事", "了解被忘却的往事"):
+            self.q.goal = goal
+            self.assertIn("戰後", self.q._route_note())
+            self.assertNotIn("貨櫃", self.q._route_note())
+
+    def test_uncertain_or_wrong_location(self):
+        for key, val in (("place", "行政區"), ("pending", ["重讀", 5]), ("blank", 0), ("title", "冒險鼴鼠隊")):
+            with patch.object(self.q, key, val):
+                self.assertFalse(self.q._route_note())
