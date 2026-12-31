@@ -94,6 +94,19 @@ class Trail:
         return "go"
 
 
+def pick_floor(sheets, level, fit):
+    """An explicit storey wins. Never break a visual tie by list order."""
+    if level is not None:
+        exact = [s for s in sheets if storey_name(s.name) == level]
+        if not exact and any(storey_name(s.name) is not None for s in sheets):
+            return None
+        sheets = exact or sheets
+    ranked = sorted(((fit(s), s) for s in sheets), key=lambda pair: pair[0][0], reverse=True)
+    if not ranked or len(ranked) > 1 and ranked[0][0][0] - ranked[1][0][0] < .04:
+        return None
+    return ranked[0]
+
+
 class Guide:
     """任務目標在官方地圖的哪裡、怎麼走過去。"""
 
@@ -135,8 +148,11 @@ class Guide:
             self.run.trace("任務在圖上", (world, place), "沒有官方地圖")
             return False
         level = self.chart.level(view)                         # 樓上樓下有一樣的大廳時，看遊戲選的是哪一層
-        sheets = [s for s in sheets if storey_name(s.name) == level] or sheets if level is not None else sheets
-        (score, zoom, left, top), sheet = max(((self.tour.fit(view, s), s) for s in sheets), key=lambda item: item[0][0])
+        match = pick_floor(sheets, level, lambda s: self.tour.fit(view, s))
+        if not match:
+            self.run.trace("樓層不確定", place, "保留遊戲導航，不猜傳送點")
+            return False
+        (score, zoom, left, top), sheet = match
         x, y = self._icon(view)
         self.run.trace("任務在圖上", (sheet.number, sheet.name, round(score, 2)), (round((x - left) / zoom), round((y - top) / zoom)))
         if score < ENOUGH:
@@ -198,6 +214,10 @@ class Guide:
         self.chart.open()
         if self.levels > 1:
             self.chart.storey(sheet.name)
+            expected = storey_name(sheet.name)
+            if expected is not None and self.chart.level(self.body.look(.4)) != expected:
+                self.respond.home(20)
+                return False
         if not self.tour.ride(sheet, door, opened=True):       # 劇情做到一半時不能傳送
             self.respond.home(20)
             return False

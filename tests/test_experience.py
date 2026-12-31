@@ -38,3 +38,25 @@ class ExperienceTests(unittest.TestCase):
     def test_stale(self):
         self.assertTrue(expired(SimpleNamespace(captured_at=time.monotonic()-3), 2))
         self.assertFalse(expired(SimpleNamespace(captured_at=time.monotonic()), 2))
+
+
+class RoutesAndParty(unittest.TestCase):
+    def test_floor(self):
+        from bot.trail import pick_floor
+        floors = [SimpleNamespace(name="1層"), SimpleNamespace(name="2層")]
+        fit = lambda s: (.88, 1, 0, 0)
+        self.assertIsNone(pick_floor(floors, None, fit))
+        self.assertIsNone(pick_floor(floors, 3, fit))
+        self.assertIs(pick_floor(floors, 2, fit)[1], floors[1])
+
+    def test_auto_lineup_guards(self):
+        from bot.pilot import Pilot
+        page = Mock(map=None, dark=False, dim=False, texts=[])
+        page.joined.return_value = "队伍"
+        page.find.return_value = SimpleNamespace(text="自動編隊")
+        self.assertTrue(Pilot.respondable_party(page))
+        page.texts = [SimpleNamespace(text="NT$ 330")]
+        self.assertFalse(Pilot.respondable_party(page))
+        page.texts = []
+        page.find.return_value = SimpleNamespace(text="確認")
+        self.assertFalse(Pilot.respondable_party(page))

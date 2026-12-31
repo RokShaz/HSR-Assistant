@@ -1653,6 +1653,12 @@ class Quests:
         hint = next((text for start, text in HINTS.items() if reason.startswith(start)), "") + (f"這種機關的解法：{way}。" if way else "")
         if self.memory:
             hint += self.memory.summary(self._scope())
+        if "凯西迪" in fold(self.words) and "机械聚落" in fold(self.place + self.words):
+            hint += "若目標很近卻有高低差，先找東南綠色補給點，再向西繞帳篷右側靠近營火。"
+        if "跟随小飞" in fold(self.words):
+            hint += "先查互動提示和追蹤狀態，勿反覆靠近和退出。"
+        if hint:
+            self.run.trace("任務提示", self.sort, hint[:160])
         solved = False
         if mode:
             self.run.say("在本機辨識機關")
