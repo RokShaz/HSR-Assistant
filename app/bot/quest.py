@@ -1327,8 +1327,15 @@ class Quests:
             return False
         return True
 
+    def _guard_memory(self):
+        # 此步的目標沒有寫出 NPC 名稱，旁邊另有尤利安與小機器人。
+        return (self.kind == "side" and self._plain(self.title) == fold("尋人記・舊日重現")
+                and self._plain(self.goal) == fold("瞭解被忘卻的往事"))
+
     def _about(self, text):
         key = fold(text.text)
+        if self._guard_memory():
+            return key == fold("銀鬃尉官")
         return len(key) >= 2 and (key in self.goal or any(key[i:i + 3] in self.goal for i in range(max(1, len(key) - 2))) and len(key) >= 3)
 
     def _stand_by(self, view, text, running):
@@ -1410,7 +1417,10 @@ class Quests:
         if self.arrived > 1 and self._camera():
             return True
         hit, wait = (1, 2) if W.BEAT.match(self.goal) else (2, 1)
-        if self.arrived % 4 == hit:
+        if self.arrived % 4 == hit and self._guard_memory():
+            # 靜止的鐵衛是劇情對象，略微換位，再從新畫面辨識互動。
+            self.walker.nudge(self.arrived)
+        elif self.arrived % 4 == hit:
             hands.press("attack")          # 標記在敵人身上時，先手攻擊就會進戰鬥
             self.body.sleep(1.3)
         elif self.arrived % 4 == wait:
