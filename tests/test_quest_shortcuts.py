@@ -1216,6 +1216,28 @@ class TeaTable(unittest.TestCase):
         self.assertTrue(self.q._at_tea_table(None))
         self.assertFalse(self.q._at_tea_table((500, 300, 10)))
 
+    def test_resume_with_only_minimap(self):
+        self.q._fresh()
+        v = Mock(target=(3, 4))
+        self.assertTrue(self.q._at_tea_table(None, v))
+        self.assertFalse(self.q._at_tea_table((500, 300, 10), v))
+        v.target = None
+        self.assertFalse(self.q._at_tea_table(None, v))
+
+    def test_far_minimap_overrides_previous_distance(self):
+        self.q.meters = 2
+        self.assertFalse(self.q._at_tea_table(None, Mock(target=(50, 0))))
+
+    def test_recheck_after_running_past_table(self):
+        self.q.walker = Mock()
+        self.q.meters = 2
+        stopped = self.q.body.look.return_value
+        stopped.marker.return_value = (500, 300, 11)
+        self.q.prompts = Mock(return_value=[self.table])
+        self.assertIsNone(self.q._stand_by(Mock(), self.table, True))
+        stopped.marker.return_value = (500, 300, 2)
+        self.assertIs(self.q._stand_by(Mock(), self.table, True), self.table)
+
     def test_missing_investigation_prompt(self):
         self.q.walker = Mock()
         self.q.arrived = 0
