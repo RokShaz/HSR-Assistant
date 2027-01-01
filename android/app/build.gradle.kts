@@ -24,7 +24,7 @@ android {
         minSdk = 30          // Android 11 以上
         targetSdk = 35
         versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 32
-        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.13"
+        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.14"
         ndk { abiFilters += phoneOnly.split(",") }
     }
     signingConfigs {

@@ -103,6 +103,13 @@ def identify(guide, exported):
     return found[0] if found else None
 
 
+def memory_skills(levels):
+    kinds = ("普攻", "战技", "终结技", "天赋", "忆灵技", "忆灵天赋")
+    if len(levels) != 6 or not all(type(v) is int and 1 <= v <= 20 for v in levels):
+        return []
+    return [dict(type=k, level=v) for k, v in zip(kinds, levels)]
+
+
 def load_roster(guide, export):
     """回傳 ({編號: 面板}, [認不出的名字])。"""
     heroes, unknown = {}, []
@@ -111,6 +118,10 @@ def load_roster(guide, export):
         if cid is None:
             unknown.append(item.get("name") or "？")
         else:
+            if item.get("source") == "hoyolab" and item.get("path") == "记忆" and not item.get("skills"):
+                skills = memory_skills(item.get("trace_display") or [])
+                if skills:
+                    item = dict(item, skills=skills, unread=[v for v in item.get("unread", []) if v != "trace"])
             heroes[cid] = item
     return heroes, unknown
 
@@ -341,6 +352,9 @@ class Planner:
         if carry in WANTS:
             path, scale = WANTS[carry]
             safety *= scale[min(len(scale) - 1, sum(self.c[m]["path"] == path for m in mates))]
+        # 流螢只有泛用增傷隊友時，優先比較帳號中已有完整搭配的主力。
+        if carry == "1310" and not BREAK_PARTNERS.intersection(mates):
+            safety *= .65
         return self.power(carry, mode, half) * (1 + .62 * boost) * safety
 
     def assemble(self, carry, available, mode=None, half=None):
@@ -367,6 +381,8 @@ class Planner:
             return members
 
         plans = [fill(boosters[:2])]
+        if carry == "1310":
+            plans.extend(fill([m]) for m in boosters if m in BREAK_PARTNERS)
         for team in self.templates.get(carry, ()):
             plans.append(fill([m for m in team if m in worth]))
         if carry in WANTS:
@@ -416,7 +432,17 @@ class Planner:
         order = {"A": 0, "D": 1, "C": 2, "S": 3}
         members = [carry] + sorted(mates, key=lambda m: order[self.role(m)])
         ready = sum(self.builds[m]["score"] for m in members) / 4   # 人數不足時自然偏低
-        return {"members": members, "carry": carry, "value": round(value, 3), "ready": round(ready, 3),
+        issues = []
+        for cid in members:
+            hero = self.heroes[cid]
+            if hero.get("source") != "hoyolab":
+                continue
+            missing = equipment_issues(hero, self.role(cid) == "S")
+            if missing:
+                issues.append(self.c[cid]["tw"] + "　" + "、".join(missing))
+        if carry == "1310" and not BREAK_PARTNERS.intersection(mates):
+            issues.append("流螢缺少擊破支援，請核對同諧開拓者、忘歸人或大理花")
+        return {"issues": issues, "members": members, "carry": carry, "value": round(value, 3), "ready": round(ready, 3),
                 "wish": self.wishlist(carry, mates), "techniques": self.techniques(members, carry)}
 
     def techniques(self, members, carry):
@@ -602,6 +628,37 @@ def _winner(table):
 
 # ---------- 總表 ----------
 
+BREAK_PARTNERS = {"8005", "1225", "1321"}
+
+
+def equipment_issues(hero, sustain):
+    issues = []
+    cone = hero.get("light_cone")
+    if "cone" in (hero.get("unread") or []):
+        issues.append("光錐待確認")
+    elif not cone:
+        issues.append("缺光錐")
+    elif cone.get("path") and cone["path"] != hero.get("path"):
+        issues.append("光錐命途不符")
+    pieces = (hero.get("relics") or {}).get("pieces")
+    if pieces is None:
+        issues.append("遺器待補讀")
+    else:
+        slots = {p.get("slot") for p in pieces}
+        absent = [name for slot, name in SLOT_TW.items() if slot not in slots]
+        if absent:
+            issues.append("未裝遺器" if len(absent) == 6 else "缺" + "、".join(absent))
+    if sustain:
+        if (hero.get("level") or 0) < 60:
+            issues.append("生存位未達 60 級")
+        levels = [s["level"] for s in hero.get("skills") or [] if s["type"] in ("战技", "终结技", "天赋")]
+        if len(levels) != 3:
+            issues.append("生存行跡待確認")
+        elif max(levels) < 4:
+            issues.append("戰技、終結技與天賦皆低於 4 級")
+    return issues
+
+
 MIN_READY = .42   # 兩隊平均練度低於這個就先不打該模式，免得每天白跑
 
 
@@ -616,7 +673,7 @@ def make_plan(guide, export, domains, settings=None, farmed=None):
     ready = {}
     for mode, pair in teams.items():
         full = len(pair) == 2 and all(len(t["members"]) == 4 for t in pair)
-        ready[mode] = full and min(t["ready"] for t in pair) >= MIN_READY
+        ready[mode] = full and not any(t.get("issues") for t in pair) and min(t["ready"] for t in pair) >= MIN_READY
     return {
         "teams": teams, "ready": ready, "unknown": unknown, "builds": planner.builds,
         "queue": [{"cid": cid, "reason": reason} for cid, _, reason in queue],

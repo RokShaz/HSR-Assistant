@@ -196,3 +196,57 @@ class SwitchingTests(unittest.TestCase):
             with self.assertRaises(Problem):
                 switch_account(e,a)
             self.assertEqual(e.lab["uid"],b)
+
+
+class EquipmentReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.guide=json.loads((Path(__file__).resolve().parents[1]/"data/guide.json").read_text("utf8"))
+        self.hero=dict(source="hoyolab",path="丰饶",level=70,light_cone={"path":"丰饶"},
+            skills=[dict(type=k,level=6) for k in ("战技","终结技","天赋")],
+            relics={"pieces":[dict(slot=s,level=15) for s in P.SLOT_TW]})
+
+    def test_missing_or_unknown(self):
+        self.assertFalse(P.equipment_issues(self.hero,True))
+        self.assertIn("遺器待補讀",P.equipment_issues(dict(self.hero,relics=None),True))
+        self.assertIn("未裝遺器",P.equipment_issues(dict(self.hero,relics={"pieces":[]}),True))
+        self.assertIn("缺光錐",P.equipment_issues(dict(self.hero,light_cone=None),True))
+        self.assertIn("光錐待確認",P.equipment_issues(dict(self.hero,unread=["cone"]),True))
+        self.assertIn("光錐命途不符",P.equipment_issues(dict(self.hero,light_cone={"path":"巡猎"}),True))
+        self.hero["relics"]["pieces"]=self.hero["relics"]["pieces"][:4]
+        self.assertEqual(P.equipment_issues(self.hero,True),["缺次元球、連結繩"])
+
+    def test_sustain(self):
+        for s in self.hero["skills"]:
+            s["level"]=2
+        self.assertTrue(P.equipment_issues(self.hero,True))
+        self.assertFalse(P.equipment_issues(self.hero,False))
+
+    def test_memory(self):
+        data=sample()
+        a=data["rows"][0]["panel"]
+        a[0]="開拓者"
+        a[7:11]=["7","12","12","12","7","7"]
+        record=parse(self.guide,data,{"開拓者":"記憶"})
+        h=record["characters"][0]
+        self.assertEqual([s["type"] for s in h["skills"]][-2:],["忆灵技","忆灵天赋"])
+        self.assertNotIn("trace",h["unread"])
+        h.update(skills=[],unread=["trace","cone"])
+        restored=P.load_roster(self.guide,record)[0]["8007"]
+        self.assertEqual(len(restored["skills"]),6)
+        self.assertEqual(restored["unread"],["cone"])
+        self.assertFalse(P.memory_skills([1,1,1,1]))
+        self.assertFalse(h["skills"])
+
+    def test_blank_cone_blocks_high_average(self):
+        heroes=[]
+        for cid in ("1310","8005","1306","1301","1308","1211","1106","1004"):
+            c=self.guide["characters"][cid]
+            heroes.append(dict(self.hero,name=c["cn"],path=c["path"],is_trailblazer=cid.startswith("80"),
+                               light_cone={"name":"test","path":c["path"],"level":80}))
+        heroes[3]["light_cone"]=None
+        plan=P.make_plan(self.guide,{"characters":heroes},P.Domains({},{}))
+        self.assertTrue(all(t["ready"]>P.MIN_READY for t in plan["teams"]["moc"]))
+        self.assertFalse(plan["ready"]["moc"])
+        self.assertTrue(any("缺光錐" in s for t in plan["teams"]["moc"] for s in t["issues"]))
+        planner=P.Planner(self.guide,P.load_roster(self.guide,{"characters":heroes})[0])
+        self.assertGreater(planner.value("1310",["8005","1301"]),planner.value("1310",["1306","1301"]))

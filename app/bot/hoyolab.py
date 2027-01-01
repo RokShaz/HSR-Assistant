@@ -102,7 +102,7 @@ def parse(guide, data, choices):
         if a[3]!="暫未裝備光錐":
             cone=next((v for v in guide["cones"].values() if a[3] in (v["tw"],v["cn"])),None)
             if cone and a[4].endswith("級") and re.fullmatch(r"疊影\s*[1-5]階",a[5]):
-                h["light_cone"]=dict(name=cone["cn"],path=cone["path"],rarity=cone["rarity"],
+                h["light_cone"]=dict(name=cone["cn"],tw=cone["tw"],path=cone["path"],rarity=cone["rarity"],
                                      level=number(a[4][:-1],90,1),superimposition=int(a[5][-2]))
             else:
                 h["unread"].append("cone")
@@ -110,7 +110,9 @@ def parse(guide, data, choices):
         levels=a[a.index("行跡")+1:a.index("角色屬性")]
         kinds=["普攻","战技","终结技","天赋"] + (["欢愉技"] if c["path"]=="欢愉" else [])
         h["trace_display"]=[number(v,20,1) for v in levels]
-        if len(levels)==len(kinds) and c["path"]!="记忆":
+        if c["path"]=="记忆" and len(levels)==6:
+            h["skills"]=P.memory_skills(h["trace_display"])
+        elif len(levels)==len(kinds) and c["path"]!="记忆":
             h["skills"]=[dict(type=k,level=v) for k,v in zip(kinds,h["trace_display"])]
         else:
             h["unread"].append("trace")
@@ -215,7 +217,7 @@ def summary(hero):
     weapon=hero.get("light_cone")
     cone="光錐待確認" if "cone" in hero.get("unread",[]) else "未裝光錐"
     if weapon:
-        cone=f"{weapon.get('name','光錐')} {weapon.get('level','?')} 級 · 疊影 {weapon.get('superimposition','?')}"
+        cone=f"{weapon.get('tw') or weapon.get('name','光錐')} {weapon.get('level','?')} 級 · 疊影 {weapon.get('superimposition','?')}"
     stats=hero.get("stats")
     display="屬性待核對"
     if isinstance(stats,list) and len(stats)==6:
@@ -228,7 +230,16 @@ def summary(hero):
             return "空" if k not in levels else "?" if levels[k] is None else f"+{levels[k]}"
         worn=" · ".join(f"{name} {show(k)}" for k,name in P.SLOT_TW.items())
     traces=hero.get("trace_display") or [s.get("level") for s in hero.get("skills",[])]
-    return dict(rank=hero.get("eidolon"),stats=display,cone=cone,slots=worn,
+    details=[]
+    def attr(a):
+        label = P.KEY_STAT.get((a.get("stat"), bool(a.get("percent"))))
+        name = P.STAT_TW.get(label, a.get("stat") or "未知").rstrip("%")
+        return f"{name} {a.get('value','?')}" + ("%" if a.get("percent") else "")
+    for piece in (relics or {}).get("pieces", []):
+        if piece.get("main_stat") and piece.get("slot") in P.SLOT_TW:
+            details.append(P.SLOT_TW[piece["slot"]] + "　主 " + attr(piece["main_stat"]) +
+                           "　副 " + "、".join(map(attr,piece.get("sub_stats") or [])))
+    return dict(details=details,rank=hero.get("eidolon"),stats=display,cone=cone,slots=worn,
                 traces="行跡 "+" / ".join(map(str,traces)) if traces else "行跡待補讀")
 
 

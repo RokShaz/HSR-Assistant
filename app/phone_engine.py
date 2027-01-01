@@ -730,6 +730,11 @@ class PhoneEngine(Base):
     def _tower(self, job, pilot, mode):
         title = P.MODES[mode]
         teams, strength = self._teams(mode)
+        if job.task == "all":
+            pair = ((self.plan or {}).get("teams") or {}).get(mode, ())
+            issues = [issue for team in pair for issue in team.get("issues", [])]
+            if issues:
+                return title + "先不打，" + "；".join(issues)
         if mode == "moc":
             opened, why = self._memory(job, pilot, teams, strength)
             if not opened:
