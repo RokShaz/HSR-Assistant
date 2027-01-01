@@ -1168,3 +1168,29 @@ class OldDaysRoute(unittest.TestCase):
         for key, val in (("place", "行政區"), ("pending", ["重讀", 5]), ("blank", 0), ("title", "冒險鼴鼠隊")):
             with patch.object(self.q, key, val):
                 self.assertFalse(self.q._route_note())
+
+
+class GuardMemory(unittest.TestCase):
+    def setUp(self):
+        q = self.q = Quests(Mock())
+        q.kind, q.title, q.goal = "side", "尋人記・舊日重現", fold("瞭解被忘卻的往事")
+        q.walker = Mock()
+        q._camera = Mock(return_value=False)
+
+    def test_officer_is_the_objective(self):
+        for name in ("銀鬃尉官", "银鬃尉官"):
+            self.assertTrue(self.q._about(Text(name, 850, 420, 940, 440)))
+        self.assertFalse(self.q._about(Text("尤利安", 850, 420, 940, 440)))
+
+    def test_no_attack_before_dialogue_prompt(self):
+        self.q.arrived = 0
+        for _ in range(3):
+            self.q._near(Mock())
+        self.q.walker.nudge.assert_any_call(2)
+        self.q.body.hands.press.assert_not_called()
+
+    def test_other_objectives_do_not_inherit_the_exception(self):
+        self.q.title = "尋人記・得閒飲茶"
+        self.assertFalse(self.q._guard_memory())
+        self.q.title, self.q.goal = "寻人记旧日重现", fold("擊敗敵人")
+        self.assertFalse(self.q._guard_memory())
