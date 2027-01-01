@@ -1049,6 +1049,8 @@ class Quests:
             if self.tour and (self.tour.blind or mark[2] > 30 and not self.tour.reason.startswith("走不到")):      # 找著找著標記出來了，或換成比較遠的下一個了
                 self.tour = None
                 self.walker.reset()
+        if prompts and self._tea_step() and not self._at_tea_table(mark):
+            prompts = []  # 搜尋模式也不能點遠處的調查
         # 名字和目標對得上就點；標記還很遠的話，是剛好同名的別人
         useful = [p for p in prompts if self._about(p)] if not mark or mark[2] <= 15 else []
         if prompts and (useful or self.tour and not self.tour.trial or mark and mark[2] <= 6 or not mark and (self.empty > 1 or self._beside(view))):
@@ -1328,6 +1330,10 @@ class Quests:
             self.used[key] = 0
             return False
         return True
+
+    def _at_tea_table(self, mark):
+        # 貼近茶桌時標記可能消失，沿用最近已確認的距離。
+        return mark[2] <= 6 if mark else 0 < self.meters <= 6
 
     def _tea_step(self):
         # 「杜老闆」是茶的所有者，此時要調查茶桌，不要再找他聊天。
