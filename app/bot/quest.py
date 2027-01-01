@@ -402,8 +402,8 @@ class Quests:
         self.place = self._line([t for t in view.texts if view.w * .36 < t.x1 < view.w * .75 and 76 * u < t.y < 104 * u], u)      # 任務名稱上面那行小字：「翁法羅斯-『永恆聖城』奧赫瑪」
         self.link = ""                                         # 左上角上次寫的地點可能是前一步的
         tracked = body.button(view, W.TRACKED)
-        if tracked and again:
-            # 重新追蹤一次，遊戲會再問要不要傳送到附近
+        # 尋人記室內點追蹤無效時，保留追蹤直接前往。沒有入口才取消再追蹤。
+        if tracked and again and not (self.kind == "side" and body.button(view, W.TRAVEL)):
             self._track_tap(view, tracked)
             body.sleep(.8)
             view = body.look()
