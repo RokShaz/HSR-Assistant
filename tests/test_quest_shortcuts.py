@@ -1208,6 +1208,22 @@ class TeaTable(unittest.TestCase):
         v.reader.read.return_value = list(items)
         return self.q.prompts(v)
 
+    def test_distance_and_lost_marker(self):
+        self.q.meters = 0
+        self.assertFalse(self.q._at_tea_table(None))
+        self.assertTrue(self.q._at_tea_table((500, 300, 2)))
+        self.q.meters = 2
+        self.assertTrue(self.q._at_tea_table(None))
+        self.assertFalse(self.q._at_tea_table((500, 300, 10)))
+
+    def test_missing_investigation_prompt(self):
+        self.q.walker = Mock()
+        self.q.arrived = 0
+        for _ in range(3):
+            self.q._near(Mock())
+        self.q.walker.nudge.assert_any_call(2)
+        self.q.body.hands.press.assert_not_called()
+
     def test_taste_not_shop(self):
         self.assertEqual(self.read(self.owner, self.table), [self.table])
         self.assertEqual(self.read(self.owner), [])
