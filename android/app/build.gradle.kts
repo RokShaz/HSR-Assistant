@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 }
@@ -22,8 +23,8 @@ android {
         applicationId = "tw.hsr.dispatch"
         minSdk = 30          // Android 11 以上
         targetSdk = 35
-        versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 31
-        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.12"
+        versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 32
+        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.13"
         ndk { abiFilters += phoneOnly.split(",") }
     }
     signingConfigs {

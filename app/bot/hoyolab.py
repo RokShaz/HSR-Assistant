@@ -136,6 +136,58 @@ def parse(guide, data, choices):
                 done=True,characters=characters,warnings=warnings,notes=daily,failed=[])
 
 
+def check_switch(engine, uid):
+    if (engine.busy() or getattr(engine, "fell", None) or getattr(engine, "rung", False)
+            or getattr(engine, "installing", False)):
+        raise Problem("請先停止任務、倒數或結束待續工作。")
+    if engine.state.get("lab_uid") != uid and engine.settings.get("schedule"):
+        raise Problem("切換帳號前請先關閉每日排程。")
+
+
+def profile(value):
+    if type(value) is not int or not 1 <= value <= 5:
+        raise Problem("請選擇登入位置 1 到 5。")
+    return value
+
+
+def saved_accounts(engine):
+    result = []
+    with engine.lock:
+        for path in sorted((engine.user/"hoyolab").glob("*.json")):
+            if not re.fullmatch(r"[0-9]{9,10}", path.stem) or path.is_symlink():
+                continue
+            r = load_json(path, {})
+            if not isinstance(r,dict) or r.get("uid") != path.stem or not r.get("done"):
+                continue
+            if not isinstance(r.get("characters"),list) or not isinstance(r.get("exported_at"),str):
+                continue
+            result.append(dict(suffix=path.stem[-4:], count=len(r["characters"]), at=r["exported_at"],
+                               slot=r.get("slot",1), active=path.stem==engine.state.get("lab_uid")))
+    return result
+
+
+def switch_account(engine, uid):
+    if not isinstance(uid,str) or not re.fullmatch(r"[0-9]{9,10}",uid):
+        raise Problem("請輸入目前遊戲的完整 UID。")
+    with engine.lock:
+        check_switch(engine, uid)
+        path=engine.user/"hoyolab"/(uid+".json")
+        record=load_json(path, {}) if not path.is_symlink() else {}
+        if (not isinstance(record,dict) or record.get("uid")!=uid or record.get("source")!="hoyolab"
+                or not record.get("done") or not record.get("characters")):
+            raise Problem("找不到這個 UID 的完整戰績，請登入後重新讀取。")
+        try:
+            age=datetime.now(timezone.utc)-datetime.fromisoformat(record["exported_at"])
+            if not -timedelta(minutes=5)<=age<=timedelta(hours=24):
+                raise Problem("戰績超過 24 小時或時間異常，請登入後重新讀取。")
+            heroes,unknown=P.load_roster(engine.guide,record)
+            if unknown or len(heroes)!=len(record["characters"]):
+                raise ValueError
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, IndexError):
+            raise Problem("戰績格式異常，請重新讀取。") from None
+        engine.activate_lab(record,path)
+
+
 def import_data(engine,data):
     try:
         record=parse(engine.guide,data["snapshot"],data.get("paths",{}))
@@ -144,8 +196,8 @@ def import_data(engine,data):
     if data.get("confirm")!=record["uid"]:
         raise Problem("請輸入遊戲目前顯示的 UID 核對帳號。")
     with engine.lock:
-        if engine.busy() or getattr(engine,"fell",None):
-            raise Problem("請先停止任務或結束待續工作。")
+        check_switch(engine,record["uid"])
+        record["slot"]=profile(data["snapshot"].get("slot",1))
         path=engine.user/"hoyolab"/(record["uid"]+".json")
         old=load_json(path,{})
         if old and old["exported_at"]>record["exported_at"]:

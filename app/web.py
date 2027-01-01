@@ -123,7 +123,8 @@ class Pages(BaseHTTPRequestHandler):
             lab = getattr(self.engine,"lab",None)
             if lab and (self.is_local() or self.engine.kind=="phone"):
                 snapshot["lab"] = {"suffix":lab["uid"][-4:], "count":len(lab["characters"]),
-                                   "warnings":lab["warnings"],"notes":lab["notes"]}
+                                   "warnings":lab["warnings"],"notes":lab["notes"],
+                                   "slot":lab.get("slot",1),"at":lab["exported_at"]}
             if self.is_local() or self.engine.kind == "phone":
                 import updates
                 snapshot["update"] = updates.updater(self.engine).state
@@ -161,14 +162,23 @@ class Pages(BaseHTTPRequestHandler):
             return self.json({"error": "內容格式不對"}, 400)
         self.engine.seen()
         try:
-            if self.path in ("/api/lab/import","/api/lab/open"):
+            if self.path in ("/api/lab/import","/api/lab/open","/api/lab/accounts","/api/lab/switch"):
                 if not (self.is_local() or self.engine.kind=="phone") or self.engine.busy():
                     raise Problem("請在本機停止任務後操作。")
+                from bot.hoyolab import import_data, profile, saved_accounts, switch_account
+                if self.path=="/api/lab/accounts":
+                    return self.json(saved_accounts(self.engine))
+                if self.path=="/api/lab/switch":
+                    switch_account(self.engine,data.get("confirm"))
+                    return self.json({"ok":True})
                 if self.path=="/api/lab/open":
                     if self.engine.kind!="desk":
                         raise Problem("請在 App 中開啟戰績。")
-                    return self.json(self.open_lab())
-                from bot.hoyolab import import_data
+                    slot = profile(data.get("slot",1))
+                    result = self.open_lab(slot)
+                    if result:
+                        result["slot"] = slot
+                    return self.json(result)
                 import_data(self.engine,data)
             else:
                 self._act(urlsplit(self.path).path, data)
@@ -178,7 +188,7 @@ class Pages(BaseHTTPRequestHandler):
             return self.json({"error": f"程式出錯：{type(error).__name__}: {error}"}, 500)
         self.json({"ok": True})
 
-    def open_lab(self):
+    def open_lab(self, slot=1):
         import subprocess
         with self.engine.lock:
             if getattr(self.engine,"lab_window",False):
@@ -186,7 +196,7 @@ class Pages(BaseHTTPRequestHandler):
             self.engine.lab_window=True
         try:
             exe=self.engine.root/"desktop"/"lab"/"HSR-Lab.exe"
-            result=subprocess.run([str(exe)],stdout=subprocess.PIPE,timeout=1200)
+            result=subprocess.run([str(exe),str(slot)],stdout=subprocess.PIPE,timeout=1200)
             if result.returncode:
                 raise Problem("戰績視窗未正常結束，請檢查 WebView2。")
             return json.loads(result.stdout) if result.stdout else {}

@@ -138,15 +138,15 @@ jobs:
       - name: 核對手機依賴與 APK 封裝契約
         run: python -B android/check_phone_package.py --apk android/app/build/outputs/apk/release/app-release-unsigned.apk
 
-      - name: Tag verified Beta 12 merge
-        id: beta12
-        if: github.event_name == 'push' && github.repository_id == '1516153481' && github.ref == 'refs/heads/main' && github.event.before == '4f18885cb4c6611c38ac8b563aec693a37bba238'
+      - name: Tag verified Beta 13 merge
+        id: beta13
+        if: github.event_name == 'push' && github.repository_id == '1516153481' && github.ref == 'refs/heads/main' && github.event.before == 'ecebd127b9d1f44d4abebfe448418d10038f514b'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(cat app/release.txt)" = '4.9.0-beta.12'
-          tag=v4.9.0-beta.12
+          test "$(cat app/release.txt)" = '4.9.0-beta.13'
+          tag=v4.9.0-beta.13
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
           fi
@@ -154,7 +154,7 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "BETA_TAG=$tag" >> "$GITHUB_ENV"
       - name: 使用固定金鑰簽署 Android 更新包
-        if: github.event_name == 'push' && github.repository_id == '1516153481' && (github.ref_type == 'tag' || steps.beta12.outputs.tag == 'v4.9.0-beta.12')
+        if: github.event_name == 'push' && github.repository_id == '1516153481' && (github.ref_type == 'tag' || steps.beta13.outputs.tag == 'v4.9.0-beta.13')
         env:
           SIGNING_STORE: ${{ secrets.HSR_ANDROID_KEYSTORE }}
           SIGNING_PASSWORD: ${{ secrets.HSR_ANDROID_PASSWORD }}
@@ -173,14 +173,14 @@ jobs:
           "$tools/apksigner" verify --print-certs dist/HSR-Auto-Android-arm64.apk | grep -F 'certificate SHA-256 digest: 362beaf20f49c0d1608da8956a7954721376c7c9675bcb6d5d3f4aed2379cd83'
           "$tools/zipalign" -c -P 16 -v 4 dist/HSR-Auto-Android-arm64.apk
       - name: 建立整合包與校驗檔
-        if: github.event_name == 'push' && github.repository_id == '1516153481' && (github.ref_type == 'tag' || steps.beta12.outputs.tag == 'v4.9.0-beta.12')
+        if: github.event_name == 'push' && github.repository_id == '1516153481' && (github.ref_type == 'tag' || steps.beta13.outputs.tag == 'v4.9.0-beta.13')
         run: |
           git rev-parse HEAD > dist/commit.txt
           python tools/package_windows.py
           unzip -tq dist/HSR-Auto-Windows-x64.zip
           (cd dist && sha256sum *.apk *.zip > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - name: Publish verified test packages
-        if: github.event_name == 'push' && github.repository_id == '1516153481' && (github.ref_type == 'tag' || steps.beta12.outputs.tag == 'v4.9.0-beta.12')
+        if: github.event_name == 'push' && github.repository_id == '1516153481' && (github.ref_type == 'tag' || steps.beta13.outputs.tag == 'v4.9.0-beta.13')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

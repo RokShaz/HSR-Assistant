@@ -197,17 +197,40 @@ class Base:
         if plan["unknown"] or not plan["builds"]:
             raise Problem("攻略無法對應戰績，請更新攻略。")
         save_json(path,record)
-        if self.state.get("lab_uid") != record["uid"]:
-            for key in ("sent","farmed","grown_at"):
-                self.state.pop(key,None)
-        self.state["lab_uid"] = record["uid"]
-        self.lab = record
-        if self.kind=="phone":
-            self.roster = record
-        self.plan_for(record, domains)
+        previous = self.state.get("lab_uid")
+        before = self.state, self.lab, self.plan, getattr(self,"roster",None)
+        self.state = copy.deepcopy(self.state)
+        try:
+            if previous != record["uid"]:
+                self._park_lab()
+                saved = self.state.get("lab_progress", {}).pop(record["uid"], {})
+                for key in ("sent", "farmed", "grown_at"):
+                    self.state.pop(key, None)
+                    if key in saved:
+                        self.state[key] = saved[key]
+            self.state["lab_uid"] = record["uid"]
+            self.lab = record
+            if self.kind=="phone":
+                self.roster = record
+            self.plan_for(record, domains)
+        except Exception:
+            self.state, self.lab, self.plan, roster = before
+            if self.kind=="phone":
+                self.roster = roster
+            if load_json(self.user/"plan.json", None) != self.plan:
+                save_json(self.user/"plan.json", self.plan)
+            raise
+
+    def _park_lab(self):
+        uid = self.state.get("lab_uid")
+        if self.lab and uid == self.lab.get("uid"):
+            self.state.setdefault("lab_progress", {})[uid] = {
+                key:self.state[key] for key in ("sent", "farmed", "grown_at") if key in self.state
+            }
 
     def use_scan(self):
         if getattr(self,"lab",None):
+            self._park_lab()
             self.lab = None
             for key in ("lab_uid","sent","farmed","grown_at"):
                 self.state.pop(key,None)

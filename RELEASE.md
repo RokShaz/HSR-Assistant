@@ -1,13 +1,10 @@
-## 星鐵調度台 4.9 Beta 12
+## 星鐵調度台 4.9 Beta 13
 
-Windows 請完整解壓 HSR-Auto-Windows-x64.zip，從 start.bat 啟動。戰績視窗需 Microsoft Edge WebView2 Runtime。Android 11 以上 arm64 請安裝 HSR-Auto-Android-arm64.apk。更新前請停止任務，關閉戰績視窗與虛擬螢幕。
+- PC、Android 新增「切換帳號」。原登入保留在位置 1，可使用另外四個獨立登入位置。Android 需支援多重設定檔的 System WebView。
+- 核對遊戲 UID 後可重新套用 24 小時內的本機戰績。各 UID 分開保存養成素材進度、強化時間和派送紀錄，遊戲登入仍需自行切換。
+- 修正 HoYoLAB 匯入時間，調度台改顯示本機時間。Beta 12 已在雲手機實測讀取 16/16 及產生配隊、養成規劃。
+- 內建更新器支援重新連線與下載續傳，區分傳輸、空間及校驗錯誤。需更新至本版後才會用於下次下載。
 
-- 修正 Android 切到獨立角色詳情後卡在第一名的問題。讀取使用電腦版總覽，可切換手機版登入或查看。增加等待時間與錯誤提示。
-- Windows 與 Android 新增官方 HoYoLAB 戰績視窗，可直接登入、切換角色及查看配裝。回到繁中完整戰績總覽，按讀取後確認 UID 與命途即可套用。
-- 依 UID 分檔，讀取星魂、光錐、屬性、行跡、遺器與即時便箋摘要，連接既有配隊、養成與體力規劃。未知套裝與等級保留待核對狀態。
-- Android 補讀從較近的頭像開始，背景辨識等級，可選擇核對星魂數字。Windows 保留三月七助手掃描。
-- 本機 Lumine 2 加入限時角色練度提示。連敗後先強化已辨認隊伍中練度較低的角色。
-- 修正支線拍照、室內導航及延遲重送，補充磐岩鎮路線提示。遊戲下載時依進度等待，停滯會提示。
-- 此為測試版。Beta 11 已在雲手機重現首名逾時，修正後讀取與實機自動操作仍待驗證。戰績登入不會替遊戲切換帳號。
+請先停止任務並關閉虛擬螢幕。在設定選「下載與更新」，或安裝 Android 11+ arm64 APK、完整解壓 Windows x64 ZIP 後執行 start.bat。Windows 戰績需 WebView2 Runtime。測試版多帳號切換請核對遊戲實際登入 UID 後再開始操作。
 
-[操作與限制](https://github.com/RokShaz/HSR-Assistant/blob/v4.9.0-beta.12/docs/hoyolab.md) · [雲手機紀錄](https://github.com/RokShaz/HSR-Assistant/blob/v4.9.0-beta.12/docs/ldcloud-checks.md)
+[帳號操作](https://github.com/RokShaz/HSR-Assistant/blob/v4.9.0-beta.13/docs/hoyolab.md) · [實測紀錄](https://github.com/RokShaz/HSR-Assistant/blob/v4.9.0-beta.13/docs/ldcloud-checks.md)

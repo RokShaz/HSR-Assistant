@@ -10,7 +10,7 @@ import android.view.WindowManager
 import org.json.JSONObject
 
 /** Isolated official page. No JavaScript interface, local files or dashboard key. */
-class LabWindow(private val owner: Activity, private val preview: (String) -> Unit) :
+class LabWindow(private val owner: Activity, private val slot: Int, private val preview: (String) -> Unit) :
     Dialog(owner, android.R.style.Theme_Material_Light_NoActionBar) {
     private val site = "https://act.hoyolab.com/app/community-game-records-sea/rpg/"
     private val page = WebView(owner)
@@ -24,6 +24,15 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
     @SuppressLint("SetJavaScriptEnabled", "SetTextI18n")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (slot != 1) {
+            try {
+                androidx.webkit.WebViewCompat.setProfile(page, "hsr-lab-$slot")
+            } catch (_: RuntimeException) {
+                Toast.makeText(owner, "無法開啟獨立登入位置，已停止載入。", Toast.LENGTH_LONG).show()
+                page.post { dismiss() }
+                return
+            }
+        }
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val layout = LinearLayout(owner).apply {
             orientation = LinearLayout.VERTICAL
@@ -72,11 +81,11 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
                 val host = url.host ?: return true
                 if (url.port !in listOf(-1, 443) ||
                     !(host.endsWith(".hoyolab.com") || host.endsWith(".hoyoverse.com"))) return true
-                origin.text = host
+                origin.text = "登入位置 $slot · $host"
                 return false
             }
             override fun onPageFinished(view: WebView, url: String) {
-                origin.text = android.net.Uri.parse(url).host
+                origin.text = "登入位置 $slot · " + android.net.Uri.parse(url).host
                 if (!mode.isEnabled) return
                 read.isEnabled = desktop && url.startsWith(site)
                 read.text = when {
@@ -111,7 +120,7 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
             val result = runCatching { JSONObject(raw) }.getOrNull()
             val done = result?.optJSONObject("done")
             when {
-                done != null && page.url?.startsWith(site) == true -> { preview(done.toString()); dismiss() }
+                done != null && page.url?.startsWith(site) == true -> { preview(done.put("slot",slot).toString()); dismiss() }
                 result == null || result.has("error") -> {
                     read.text = result?.optString("error") ?: "請開啟繁中戰績總覽再試"
                     mode.isEnabled = true
