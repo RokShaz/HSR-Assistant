@@ -1,0 +1,65 @@
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import Mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+from bot.hoyolab import parse, import_data, pieces
+from core import Problem, Base
+import planner as P
+
+
+def sample():
+    panel = ("黃泉 60級 光錐 淵環 60級 疊影1階 行跡 4 6 6 6 角色屬性 "
+             "生命值 1100 +501 1602 攻擊力 700 +250 950 防禦力 450 450 速度 101 101 "
+             "暴擊率 5.2% 暴擊傷害 55.4% 遺器屬性 頭部 +15 生命值 705 速度 2 6 暴擊率 2.9% "
+             "手部 攻擊力 22 暫未裝備遺器 暫未裝備遺器 暫未裝備遺器 暫未裝備遺器")
+    return dict(format="hsr-lab-1",uid="800000001",count=1,at=datetime.now(timezone.utc).isoformat(),
+                notes=["210/300","每日實訓","50/500"],rows=[dict(rank=1,panel=panel.split())])
+
+
+class RecordTests(unittest.TestCase):
+    def setUp(self):
+        self.guide=dict(characters={"1308":dict(cn="黄泉",tw="黃泉",path="虚无")},
+                        cones={"1":dict(cn="渊环",tw="淵環",path="虚无",rarity=3)})
+        self.data=sample()
+
+    def test_visible_fields(self):
+        result=parse(self.guide,self.data,{})
+        hero=result["characters"][0]
+        self.assertEqual(P.identify(self.guide,hero),"1308")
+        self.assertEqual(hero["stats"],[1602,950,450,101,5.2,55.4])
+        self.assertEqual(hero["eidolon"],1)
+        self.assertEqual(hero["light_cone"]["superimposition"],1)
+        self.assertEqual(hero["skills"][1]["level"],6)
+        head,hands=hero["relics"]["pieces"]
+        self.assertEqual(head["sub_stats"][0]["value"],6)
+        self.assertIsNone(hands["level"])
+        self.assertEqual(result["notes"]["每日實訓"],"50/500")
+
+    def test_mismatch_is_unknown(self):
+        self.data["rows"][0]["panel"][15]="9999"
+        self.assertTrue(parse(self.guide,self.data,{})["warnings"])
+        self.assertIsNone(pieces(["遺器屬性","頭部"]))
+        self.assertEqual(pieces(["暫未裝備遺器"]),{"pieces":[]})
+
+    def test_paths_and_incomplete(self):
+        self.guide["characters"]["2"]=dict(cn="黄泉",tw="黃泉（存護）",path="存护")
+        with self.assertRaises(Problem):
+            parse(self.guide,self.data,{})
+        self.assertEqual(parse(self.guide,self.data,{"黃泉":"虛無"})["characters"][0]["path"],"虚无")
+        self.data["count"]=2
+        with self.assertRaises(Problem):
+            parse(self.guide,self.data,{})
+
+    def test_no_write_on_invalid_uid_or_stale(self):
+        engine=Mock(guide=self.guide)
+        for uid in ["800000002","../../x","800000001"]:
+            if uid==self.data["uid"]:
+                self.data["at"]="2020-01-01T00:00:00Z"
+            with self.assertRaises(Problem):
+                import_data(engine,dict(snapshot=self.data,confirm=uid))
+        engine.activate_lab.assert_not_called()

@@ -184,6 +184,8 @@ class Engine(Base):
     # ---------- 規劃 ----------
 
     def has_roster(self):
+        if self.lab:
+            return True
         march = self.connect()
         return bool(march and (march.characters() or {}).get("characters"))
 
@@ -212,7 +214,7 @@ class Engine(Base):
     def replan(self, march=None):
         """用目前的角色面板重新規劃。"""
         march = march or self.connect()
-        export = march.characters() if march else None
+        export = self.lab or (march.characters() if march else None)
         if march and export and export.get("characters"):
             self.settle(march)
         return self.plan_for(export, march.domains() if march else P.Domains({}, {}))
@@ -227,8 +229,8 @@ class Engine(Base):
         return notes
 
     def stale(self, march):
-        export = march.characters()
-        if not export or not export.get("complete"):
+        export = self.lab or march.characters()
+        if not export or not (self.lab or export.get("complete")):
             return True
         try:
             when = datetime.fromisoformat(export["exported_at"])
@@ -261,6 +263,8 @@ class Engine(Base):
         if job.stopping or code == 6:
             job.stopping = True
             raise Problem(m7a.EXIT[6])
+        if task == "character_export" and not code:
+            self.use_scan()
         if code:
             reason = to_tw(str((record or {}).get("error") or "")).strip()
             raise Problem(m7a.EXIT.get(code, f"三月七結束代碼 {code}") + (f"：{reason}" if reason else ""))

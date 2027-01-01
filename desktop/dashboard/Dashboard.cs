@@ -80,6 +80,7 @@ internal sealed partial class Dashboard
         var bottom=Stack(6);
         bottom.Margin=new Thickness(10,8,10,14);
         bottom.Children.Add(Nav("\uE8F1","MFA 工作台",ShowMfa));
+        bottom.Children.Add(Nav("\uE77B","HoYoLAB 戰績",()=>Process.Start(new ProcessStartInfo("http://127.0.0.1:8720/#hoyolab"){UseShellExecute=true})));
         bottom.Children.Add(Nav("\uE713","詳細設定",OpenSettings));
         Add(rail,bottom,0,3);
         Add(overlay,rail);

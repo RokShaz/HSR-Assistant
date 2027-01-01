@@ -120,6 +120,10 @@ class Pages(BaseHTTPRequestHandler):
             return self.json(updates.updater(self.engine).state)
         if url.path == "/api/state":
             snapshot = views.snapshot(self.engine, self.is_local(), self.links())
+            lab = getattr(self.engine,"lab",None)
+            if lab and (self.is_local() or self.engine.kind=="phone"):
+                snapshot["lab"] = {"suffix":lab["uid"][-4:], "count":len(lab["characters"]),
+                                   "warnings":lab["warnings"],"notes":lab["notes"]}
             if self.is_local() or self.engine.kind == "phone":
                 import updates
                 snapshot["update"] = updates.updater(self.engine).state
@@ -143,9 +147,10 @@ class Pages(BaseHTTPRequestHandler):
     def do_POST(self):
         origin = self.headers.get("Origin")
         length = self.headers.get("Content-Length") or "0"
+        limit = 1024*1024 if self.path=="/api/lab/import" else MAX_BODY
         if (not self.allowed() or self.headers.get("X-HSR") != "1"
                 or origin and urlsplit(origin).netloc.lower() != self.host()
-                or not length.isdigit() or int(length) > MAX_BODY):
+                or not length.isdigit() or int(length) > limit):
             self.close_connection = True
             return self.json({"error": "這個操作沒有通過驗證，重新整理頁面再試"}, 403)
         try:
@@ -156,12 +161,39 @@ class Pages(BaseHTTPRequestHandler):
             return self.json({"error": "內容格式不對"}, 400)
         self.engine.seen()
         try:
-            self._act(urlsplit(self.path).path, data)
+            if self.path in ("/api/lab/import","/api/lab/open"):
+                if not (self.is_local() or self.engine.kind=="phone") or self.engine.busy():
+                    raise Problem("請在本機停止任務後操作。")
+                if self.path=="/api/lab/open":
+                    if self.engine.kind!="desk":
+                        raise Problem("請在 App 中開啟戰績。")
+                    return self.json(self.open_lab())
+                from bot.hoyolab import import_data
+                import_data(self.engine,data)
+            else:
+                self._act(urlsplit(self.path).path, data)
         except Problem as problem:
             return self.json({"error": str(problem)}, 409)
         except Exception as error:
             return self.json({"error": f"程式出錯：{type(error).__name__}: {error}"}, 500)
         self.json({"ok": True})
+
+    def open_lab(self):
+        import subprocess
+        with self.engine.lock:
+            if getattr(self.engine,"lab_window",False):
+                raise Problem("戰績已開啟。")
+            self.engine.lab_window=True
+        try:
+            exe=self.engine.root/"lab"/"HSR-Lab.exe"
+            result=subprocess.run([str(exe)],stdout=subprocess.PIPE,timeout=1200)
+            if result.returncode:
+                raise Problem("戰績視窗未正常結束，請檢查 WebView2。")
+            return json.loads(result.stdout) if result.stdout else {}
+        except (ValueError,OSError,subprocess.TimeoutExpired):
+            raise Problem("無法讀取戰績視窗，請確認安裝完整的 Windows 版和 WebView2。") from None
+        finally:
+            self.engine.lab_window=False
 
     def _act(self, path, data):
         engine = self.engine
