@@ -138,3 +138,61 @@ class BridgeTests(unittest.TestCase):
                 self.assertIn("1308",e.plan["builds"])
                 self.assertEqual(Phone(root).lab["uid"],uid)
             self.assertEqual(len(list((e.user/"hoyolab").glob("*.json"))),2)
+
+
+class SwitchingTests(unittest.TestCase):
+    def test_saved_account_switch(self):
+        from bot.hoyolab import switch_account, saved_accounts, profile
+        from core import save_json
+        from unittest.mock import patch
+        guide=json.loads((Path(__file__).resolve().parents[1]/"data/guide.json").read_text("utf8"))
+        if not guide.get("cones"):
+            self.skipTest("需要完整攻略")
+        class Phone(Base):
+            kind="phone"
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            save_json(root/"data/guide.json",guide)
+            e=Phone(root)
+            a,b="800001234","900001234"
+            for i,uid in enumerate([a,b],1):
+                payload=sample()
+                payload.update(uid=uid,slot=i)
+                payload["rows"][0]["rank"]=i
+                import_data(e,dict(snapshot=payload,confirm=uid))
+                self.assertNotIn("grown_at",e.state)
+                e.state.update(grown_at=i,sent=[i])
+                e.save_state()
+            e=Phone(root)
+            self.assertNotIn(a,json.dumps(saved_accounts(e)))
+            self.assertEqual([r["slot"] for r in saved_accounts(e)], [1,2])
+            for invalid in ("1234","../00001","800000000",None):
+                with self.assertRaises(Problem):
+                    switch_account(e,invalid)
+            for invalid in (0,6,False,"1"):
+                with self.assertRaises(Problem):
+                    profile(invalid)
+            e.rung=True
+            with self.assertRaises(Problem):
+                switch_account(e,a)
+            e.rung=False
+            e.settings["schedule"]="02:30"
+            with self.assertRaises(Problem):
+                switch_account(e,a)
+            e.settings["schedule"]=None
+            with patch.object(e,"save_state",side_effect=OSError("test")), self.assertRaises(OSError):
+                switch_account(e,a)
+            self.assertEqual(Phone(root).plan["panel"]["1308"]["rank"],2)
+            self.assertEqual(e.lab["uid"],b)
+            for uid,rank in [(a,1),(b,2)]:
+                switch_account(e,uid)
+                self.assertEqual(e.roster["uid"],uid)
+                self.assertEqual(e.plan["panel"]["1308"]["rank"],rank)
+                self.assertEqual(e.state["sent"],[rank])
+                self.assertEqual(Phone(root).state["grown_at"],rank)
+            record=json.loads((e.user/"hoyolab"/(a+".json")).read_text("utf8"))
+            record["exported_at"]="2020-01-01T00:00:00+00:00"
+            save_json(e.user/"hoyolab"/(a+".json"),record)
+            with self.assertRaises(Problem):
+                switch_account(e,a)
+            self.assertEqual(e.lab["uid"],b)

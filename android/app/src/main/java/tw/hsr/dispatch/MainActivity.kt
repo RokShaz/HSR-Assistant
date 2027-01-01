@@ -94,7 +94,16 @@ class MainActivity : Activity() {
                     if (request.isForMainFrame && request.url.path == "/open-hoyolab" &&
                         request.url.host == "127.0.0.1" && request.url.port == Uri.parse(page).port) {
                         if (lab == null) {
-                            lab = LabWindow(this@MainActivity) { result ->
+                            val slot = request.url.getQueryParameter("slot")?.toIntOrNull() ?: 1
+                            if (slot !in 1..5) return true
+                            if (slot != 1 && !androidx.webkit.WebViewFeature.isFeatureSupported(
+                                    androidx.webkit.WebViewFeature.MULTI_PROFILE)) {
+                                android.widget.Toast.makeText(this@MainActivity,
+                                    "這台裝置不支援多重登入，請更新 Android System WebView 或使用位置 1",
+                                    android.widget.Toast.LENGTH_LONG).show()
+                                return true
+                            }
+                            lab = LabWindow(this@MainActivity, slot) { result ->
                                 val origin = Uri.parse(view.url ?: "")
                                 if (view === web && origin.host == "127.0.0.1" && origin.port == Uri.parse(page).port) {
                                     view.evaluateJavascript("window.labPreview(JSON.parse(" +

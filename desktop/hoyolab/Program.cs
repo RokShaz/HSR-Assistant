@@ -13,19 +13,20 @@ internal class Lab : Form
     readonly Button read = new() { Text="核對區服與 UID 後，讀取繁中戰績", Dock=DockStyle.Top, Height=44, Enabled=false };
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new Lab());
+        int slot = args.Length == 1 ? int.Parse(args[0]) : 1;
+        if (slot is >= 1 and <= 5) Application.Run(new Lab(slot));
     }
 
-    Lab()
+    Lab(int slot)
     {
         Width=1150; Height=850; Text="星鐵調度台 · HoYoLAB";
         Controls.Add(browser); Controls.Add(read);
         Shown += async (_,_) => {
             try {
-                var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSR-Assistant","Lab");
+                var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HSR-Assistant",slot == 1 ? "Lab" : $"Lab-{slot}");
                 var env=await CoreWebView2Environment.CreateAsync(null,dir);
                 await browser.EnsureCoreWebView2Async(env);
                 var core=browser.CoreWebView2;
@@ -38,7 +39,7 @@ internal class Lab : Form
                 core.NavigationStarting+=(_,e)=>{
                     if (!Uri.TryCreate(e.Uri,UriKind.Absolute,out var url) || url.Scheme!="https" ||
                         !url.IsDefaultPort || !(url.Host.EndsWith(".hoyolab.com") || url.Host.EndsWith(".hoyoverse.com"))) e.Cancel=true;
-                    else Text="星鐵調度台 · "+url.Host;
+                    else Text=$"星鐵調度台 · 登入位置 {slot} · {url.Host}";
                 };
                 core.Navigate(Site+"index.html?gid=6&lang=zh-tw");
                 read.Enabled=true;

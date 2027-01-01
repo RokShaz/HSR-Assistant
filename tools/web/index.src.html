@@ -302,6 +302,7 @@ dialog code{display:block;overflow-wrap:anywhere;font-size:.875rem;color:var(--s
   <section class="page" id="build" aria-label="養成"></section>
   <section class="page" id="setup" aria-label="設定"></section>
 </main>
+<dialog id="accounts-box" aria-label="切換帳號"></dialog>
 <dialog id="lab-box" aria-label="套用戰績"></dialog>
 <dialog id="phone-box" aria-labelledby="phone-title"></dialog>
 <dialog id="history-box" aria-labelledby="history-title">
@@ -342,7 +343,7 @@ async function refresh() {
   } catch { offline = true; }
   draw();
 }
-const planKey = () => S ? JSON.stringify([S.settings.pinned, S.settings.banned, S.settings.weakness, S.settings.skins, S.job && S.job.state, S.env.code]) : "";
+const planKey = () => S ? JSON.stringify([S.lab?.suffix, S.lab?.at, S.settings.pinned, S.settings.banned, S.settings.weakness, S.settings.skins, S.job && S.job.state, S.env.code]) : "";
 let timer;
 async function loop() {
   clearTimeout(timer);
@@ -460,7 +461,7 @@ function dashboard(v){
     +metric("完成步驟",done+" / "+steps.length,"#638ad8",done/Math.max(1,steps.length))
     +metric(onPhone()?"執行方式":"三月七助手",onPhone()?(virtual()?"虛擬螢幕":S.env.screen==="lost"?"已中斷":"Shizuku"):ready?"已就緒":"待確認","#9479cf",ready?1:0)
     +metric("每日排程",S.settings.schedule||"未啟用","#25a886",S.settings.schedule?1:0));
-  put("quick",(S.local || onPhone()?'<button class="btn" data-act="lab">HoYoLAB 戰績</button>':'')+'<button class="btn" data-act="jump-single">單項執行</button>'+(onPhone()?'<button class="btn" data-act="history">執行紀錄</button>':'<button class="btn" data-go="setup">詳細設定</button>'));
+  put("quick",(S.local || onPhone()?'<button class="btn" data-act="lab">HoYoLAB 戰績</button><button class="btn" data-act="accounts">切換帳號</button>':'')+'<button class="btn" data-act="jump-single">單項執行</button>'+(onPhone()?'<button class="btn" data-act="history">執行紀錄</button>':'<button class="btn" data-go="setup">詳細設定</button>'));
   $("#quick").hidden = offline || !!busy();
 }
 function drawSign() {
@@ -547,8 +548,8 @@ function drawMore() {
   <p class="tip">在官方頁面登入，直接查看角色。切到繁體中文完整面板，回到總覽按「讀取」即可規劃。只在本機保存戰績。</p>
   ${S.lab ? `<p>UID 尾碼 ${esc(S.lab.suffix)} · ${S.lab.count} 名角色</p><p>${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）</p>
   ${S.lab.warnings.length?`<details><summary>待核對 ${S.lab.warnings.length} 項</summary>${S.lab.warnings.map(esc).join("、")}</details>`:""}` : ""}
-  <button class="btn" data-act="lab">登入與查看戰績</button></section>` : ""}
-  <section><h3>遊戲畫面補讀</h3><p class="tip" style="margin:.25rem 0 .75rem">${plan && plan.exported_at ? `上次讀取：${esc(plan.exported_at)}，共 ${plan.cards.length} 名。` : plan && plan.half ? `上次讀到一半就停了，先存了 ${plan.cards.length} 名。` : "還沒讀取過。"}${plan && plan.half ? "再讀一次會從頭讀完，讀的時候先不要碰螢幕。" : "抽到新角色或換了遺器之後再讀一次。"}</p><button class="btn" data-act="start" data-v="export" ${off}>從遊戲重新讀取</button></section>
+  <button class="btn" data-act="lab">登入與查看戰績</button> <button class="btn" data-act="accounts">切換帳號</button></section>` : ""}
+  <section><h3>遊戲畫面補讀</h3><p class="tip" style="margin:.25rem 0 .75rem">${plan && plan.exported_at ? `上次讀取：${esc(labTime(S.lab?.at,plan.exported_at))}，共 ${plan.cards.length} 名。` : plan && plan.half ? `上次讀到一半就停了，先存了 ${plan.cards.length} 名。` : "還沒讀取過。"}${plan && plan.half ? "再讀一次會從頭讀完，讀的時候先不要碰螢幕。" : "抽到新角色或換了遺器之後再讀一次。"}</p><button class="btn" data-act="start" data-v="export" ${off}>從遊戲重新讀取</button></section>
   ${onPhone() ? '<section class="row"><h3 class="grow">最近紀錄</h3><button class="btn" data-act="history">查看與分享</button></section>' : ""}
   <details data-k="log"><summary>執行紀錄</summary><div class="log" id="log"></div></details>`);
   const log = $("#log"); const text = S.log.lines.join("\n") || "還沒有紀錄。";
@@ -621,7 +622,7 @@ function drawBuild() {
   if (!S) return;
   if (!plan) { put("build", blank("還沒有養成建議", "讀取角色之後，這裡會列出先養誰、缺什麼、遺器和光錐怎麼配，並排好體力要刷哪裡。")); return; }
   const f = plan.farm; let h = `<h2>體力刷這些</h2>`;
-  if(S.lab) h+=`<p class="tip">HoYoLAB · ${esc(plan.exported_at)} · ${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）<br>套裝名稱與未顯示的強化等級待遊戲核對。展開角色可查看光錐、面板與缺件。</p>`;
+  if(S.lab) h+=`<p class="tip">HoYoLAB · 尾碼 ${esc(S.lab.suffix)} · ${S.lab.count} 名 · ${esc(labTime(S.lab?.at,plan.exported_at))} · ${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）<br>套裝名稱與未顯示的強化等級待遊戲核對。展開角色可查看光錐、面板與缺件。</p>`;
   if (S.settings.farm === "target" && !onPhone()) h += `<p class="lead">照你在遊戲裡設的培養目標刷。建議把目標設成：${esc(plan.cards[0] ? plan.cards[0].name : "")}</p>`;
   else h += `<p class="lead">由上往下刷，次數是估計值。素材刷完，剩下的體力${onPhone() ? "輪流刷遺器和飾品，有沉浸器就先拿來刷飾品" : "都拿去刷遺器"}。</p>`;
   h += `<ul class="farm">`;
@@ -793,6 +794,44 @@ function phoneBox() {
   if (!box.open) box.showModal();
 }
 let labData;
+function labTime(iso, fallback="") {
+  if (!iso) return fallback;
+  const d=new Date(iso);
+  if (!Number.isFinite(d.getTime())) return fallback;
+  const two=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+two(d.getMonth()+1)+"-"+two(d.getDate())+" "+two(d.getHours())+":"+two(d.getMinutes());
+}
+async function accounts(){
+  if (busy() || S.env.countdown) return toast("請先停止任務或倒數");
+  const dlg=$("#accounts-box");
+  try {
+    const r=await fetch("/api/lab/accounts",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:"{}"});
+    const list=await r.json();
+    if (!r.ok) return toast(list.error);
+    dlg.innerHTML=`<h2>切換帳號</h2>
+      <p>${S.lab?"使用中 · UID 尾碼 "+esc(S.lab.suffix):"目前沒有套用戰績"}</p>
+      <p class="tip">遊戲需自行換號。登入不會改動配隊，請核對遊戲 UID 再套用。切換前請先關閉排程。</p>
+      <h3>登入 HoYoLAB</h3>
+      <label>獨立登入位置 <select id="account-slot">${[1,2,3,4,5].map(i=>`<option value="${i}" ${i===(S.lab?.slot||1)?"selected":""}>${i} · ${list.filter(a=>a.slot===i).map(a=>"尾碼 "+esc(a.suffix)).join("、")||"尚未匯入"}</option>`).join("")}</select></label>
+      <p class="tip">新增帳號請選未使用的位置，原登入在位置 1。位置顯示過去匯入的紀錄，登入狀態以官方頁為準。</p>
+      <button class="btn" data-act="account-login">開啟官方戰績</button>
+      <h3>切回已存戰績</h3>
+      ${list.map(a=>`<p class="tip">${a.active?"使用中 · ":""}尾碼 ${esc(a.suffix)} · ${a.count} 名 · ${esc(labTime(a.at))}</p>`).join("")||"<p>目前尚無紀錄。</p>"}
+      ${list.length?'<label>目前遊戲 UID <input id="switch-uid" inputmode="numeric" maxlength="10" autocomplete="off"></label><p class="tip">依輸入的完整 UID 切換。超過 24 小時請重新讀取。</p>':""}
+      <p role="alert" id="switch-error"></p><div class="row">${list.length?'<button class="btn" data-act="account-use">切換並重新規劃</button>':""}<button class="btn" data-act="account-close">返回</button></div>`;
+    dlg.onclose=()=>dlg.replaceChildren();
+    if (!dlg.open) dlg.showModal();
+  } catch {toast(lost());}
+}
+async function switchLab(b) {
+  const confirm=$("#switch-uid").value.trim(), err=$("#switch-error");
+  b.disabled=true;
+  try {
+    const r=await fetch("/api/lab/switch",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:JSON.stringify({confirm})});
+    if(!r.ok){err.textContent=(await r.json()).error;return;}
+    $("#accounts-box").close();planStamp=undefined;drawn.planKey=null;await refresh();go("build");toast("已切換本機配隊與養成資料");
+  } catch {err.textContent=lost();} finally {b.disabled=false;}
+}
 function labPreview(data) {
   if (!data?.rows?.length || data.format !== "hsr-lab-1") return;
   const dlg = $("#lab-box");
@@ -809,11 +848,11 @@ function labPreview(data) {
   dlg.onclose=()=>{labData=null;dlg.replaceChildren();};
   dlg.showModal();
 }
-async function openLab(){
+async function openLab(slot=S?.lab?.slot||1){
   if (busy()) return toast("請先停止任務，再登入或切換帳號");
-  if (onPhone()) { location.assign("/open-hoyolab"); return; }
+  if (onPhone()) { location.assign("/open-hoyolab?slot="+slot); return; }
   try {
-    const r=await fetch("/api/lab/open",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:"{}"});
+    const r=await fetch("/api/lab/open",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:JSON.stringify({slot})});
     const data=await r.json();
     if(!r.ok) return toast(data.error);
     labPreview(data);
@@ -838,6 +877,13 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-go],[data-act]"); if (!b || b.disabled) return;
   if (b.dataset.go) return go(b.dataset.go);
   const v = b.dataset.v, act = b.dataset.act;
+  if (act === "accounts") return accounts();
+  if (act === "account-login") {
+    const slot=Number($("#account-slot").value);
+    $("#accounts-box").close();return openLab(slot);
+  }
+  if (act === "account-close") return $("#accounts-box").close();
+  if (act === "account-use") return switchLab(b);
   if (act === "lab") return openLab();
   if (act === "lab-cancel") return $("#lab-box").close();
   if (act === "lab-use") return useLab(b);
@@ -912,7 +958,7 @@ document.addEventListener("change", ev => {
 go(["run","jade","teams","build","setup"].includes(store.get("page")) ? store.get("page") : "run");
 loop();
 if(typeof location!=="undefined" && location.hash==="#hoyolab" && location.hostname==="127.0.0.1" && location.port==="8720"){
-  history.replaceState(null,"","/");refresh().then(()=>{if(S?.local) openLab();});
+  history.replaceState(null,"","/");refresh().then(()=>{if(S?.local) accounts();});
 }
 </script>
 </body>
