@@ -185,7 +185,7 @@ class Pages(BaseHTTPRequestHandler):
                 raise Problem("戰績已開啟。")
             self.engine.lab_window=True
         try:
-            exe=self.engine.root/"lab"/"HSR-Lab.exe"
+            exe=self.engine.root/"desktop"/"lab"/"HSR-Lab.exe"
             result=subprocess.run([str(exe)],stdout=subprocess.PIPE,timeout=1200)
             if result.returncode:
                 raise Problem("戰績視窗未正常結束，請檢查 WebView2。")

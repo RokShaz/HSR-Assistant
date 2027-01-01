@@ -18,11 +18,11 @@
   const uid = a => a.join("\n").match(/UID\s*([0-9]{9,10})\b/)?.[1];
   try {
     const start = lines(), id = uid(start), count = +start[start.indexOf("已解鎖角色")-1];
-    if (!id || !count || !button("全部角色")) throw Error("請在已登入的繁中星鐵戰績總覽按下匯出，先展開詳細面板。");
+    if (!id || !Number.isInteger(count) || count>300 || count<1 || !button("全部角色")) throw Error("請在已登入的繁中星鐵戰績總覽按下讀取，先展開詳細面板。");
     const note = start.indexOf("即時便箋");
     const rows = [];
     for (let i=0;i<count;i++) {
-      state.progress = "已讀 "+i+" / "+count+"";
+      state.progress = "已讀 "+i+" / "+count;
       const all = await waitFor(a=>uid(a)===id && button("全部角色"));
       all.click();
       const list = await waitFor(a=>{

@@ -25,7 +25,7 @@ DEFAULTS = {
     "weakness": {"moc": [[], []], "pf": [[], []], "as": [[], []]},
     "export_days": 7, "schedule": None, "m7a_path": None, "phone": False,   # 按「用手機遙控」才開放連線
     "story": {"skip": True},                                                # 主線支線要不要跳過劇情
-    "read": {"relics": True, "quick": True, "eidolon": False},                                # 手機版讀角色：每個人的遺器都細讀（關掉只細讀隊伍會用到的）；只重讀有變的人
+    "read": {"relics": True, "quick": True},                                # 手機版讀角色：每個人的遺器都細讀（關掉只細讀隊伍會用到的）；只重讀有變的人
     "grow": {"scope": "team", "level": True, "cone": True, "trace": True, "relic": True, "enhance": False},
     "ai": {"on": False, "key": "", "model": AI_MODEL, "url": "", "limit": 400},     # limit：跑一次最多問幾次
     "jade": {"event_minutes": 120, "chest_minutes": 60, "fight_minutes": 60, "war_minutes": 90, "long": False, "deep": True, "skip": []},      # 活動、寶箱、手機版的鋤大地和貨幣戰爭：一次玩多久、要不要碰長期玩法、不玩哪些
@@ -77,6 +77,8 @@ def merged(defaults, saved):
     for key, value in (saved or {}).items():
         if key in result and isinstance(result[key], dict) and isinstance(value, dict) and key != "skins":
             result[key].update({k: v for k, v in value.items() if k in result[key]})
+            if key == "read" and "eidolon" in value:
+                result[key]["eidolon"] = value["eidolon"] is True
         elif key in result:
             result[key] = value
     return result
@@ -448,7 +450,7 @@ def clean(changes, guide):
             if value.get("scope") in ("team", "all"):
                 result[key]["scope"] = value["scope"]
         elif key in ("story", "read") and isinstance(value, dict):
-            result[key] = {k: bool(v) for k, v in value.items() if k in DEFAULTS[key]}
+            result[key] = {k: bool(v) for k, v in value.items() if k in DEFAULTS[key] or (key=="read" and k=="eidolon")}
         elif key == "ai" and isinstance(value, dict):
             result[key] = _ai(value)
         elif key == "jade" and isinstance(value, dict):

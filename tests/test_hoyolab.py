@@ -110,3 +110,31 @@ class HintTests(unittest.TestCase):
         self.assertNotIn("private",msg)
         r["exported_at"]="2020-01-01T00:00:00+00:00"
         self.assertFalse(advice(guide,r,p))
+
+
+class BridgeTests(unittest.TestCase):
+    def test_navigation(self):
+        import subprocess
+        subprocess.run(["node",str(Path(__file__).with_name("lab_reader.cjs"))],check=True,timeout=15)
+
+    def test_account_isolation_and_reload(self):
+        from core import save_json
+        with open(Path(__file__).resolve().parents[1]/"data/guide.json",encoding="utf8") as f:
+            guide=json.load(f)
+        if not guide.get("cones"):
+            self.skipTest("需要完整攻略")
+        with tempfile.TemporaryDirectory() as folder:
+            class Phone(Base):
+                kind="phone"
+            root=Path(folder)
+            save_json(root/"data"/"guide.json",guide)
+            e=Phone(root)
+            for uid in ("800000001","800000002"):
+                payload=sample()
+                payload["uid"]=uid
+                e.state["sent"]=[1]
+                import_data(e,dict(snapshot=payload,confirm=uid))
+                self.assertNotIn("sent",e.state)
+                self.assertIn("1308",e.plan["builds"])
+                self.assertEqual(Phone(root).lab["uid"],uid)
+            self.assertEqual(len(list((e.user/"hoyolab").glob("*.json"))),2)
