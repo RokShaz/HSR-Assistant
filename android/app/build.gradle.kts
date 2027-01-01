@@ -22,8 +22,8 @@ android {
         applicationId = "tw.hsr.dispatch"
         minSdk = 30          // Android 11 以上
         targetSdk = 35
-        versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 30
-        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.11"
+        versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 31
+        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.12"
         ndk { abiFilters += phoneOnly.split(",") }
     }
     signingConfigs {

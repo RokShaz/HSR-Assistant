@@ -15,6 +15,10 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
     private val site = "https://act.hoyolab.com/app/community-game-records-sea/rpg/"
     private val page = WebView(owner)
     private val read = Button(owner)
+    private val overview = site + "index.html?gid=6&lang=zh-tw#/hsr?id=1002"
+    private val mode = Button(owner)
+    private var desktop = true
+    private val prompt = "核對 UID 與區服後，讀取繁中戰績"
     private var ticks = 0
 
     @SuppressLint("SetJavaScriptEnabled", "SetTextI18n")
@@ -29,7 +33,11 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
         layout.addView(origin)
         layout.addView(read)
         layout.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
-        layout.addView(Button(owner).apply { text = "返回調度台"; setOnClickListener { dismiss() } })
+        val footer = LinearLayout(owner)
+        layout.addView(footer)
+        footer.addView(mode, LinearLayout.LayoutParams(0, -2, 1f))
+        footer.addView(Button(owner).apply { text = "返回調度台"; setOnClickListener { dismiss() } },
+            LinearLayout.LayoutParams(0, -2, 1f))
         setContentView(layout)
         page.settings.apply {
             javaScriptEnabled = true
@@ -42,6 +50,20 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
             displayZoomControls = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
+        // On phones the detail route replaces the UID and overview. The reader
+        // requires the desktop layout, where both stay visible for every card.
+        val mobileAgent = page.settings.userAgentString
+        val desktopAgent = mobileAgent.replace(Regex("[(][^)]*[)]"), { match ->
+            if (match.value.contains("Android")) "(X11; Linux x86_64)" else match.value
+        }).replace(" Mobile ", " ")
+        fun loadLayout() {
+            read.isEnabled = false
+            read.text = "載入官方戰績中，請稍候"
+            mode.text = if (desktop) "手機版登入／查看" else "電腦版讀取"
+            page.settings.userAgentString = if (desktop) desktopAgent else mobileAgent
+            page.loadUrl(overview)
+        }
+        mode.setOnClickListener { desktop = !desktop; loadLayout() }
         page.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
@@ -53,17 +75,26 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
                 origin.text = host
                 return false
             }
-            override fun onPageFinished(view: WebView, url: String) { origin.text = android.net.Uri.parse(url).host }
+            override fun onPageFinished(view: WebView, url: String) {
+                origin.text = android.net.Uri.parse(url).host
+                if (!mode.isEnabled) return
+                read.isEnabled = desktop && url.startsWith(site)
+                read.text = when {
+                    !desktop -> "登入後按下方「電腦版讀取」"
+                    !read.isEnabled -> "請在官方頁完成登入"
+                    else -> prompt
+                }
+            }
         }
-        read.text = "核對 UID 與區服後，讀取繁中戰績"
         read.setOnClickListener {
             if (page.url?.startsWith(site) != true) return@setOnClickListener
+            mode.isEnabled = false
             ticks = 0
             read.isEnabled = false
             val source = owner.assets.open("read.js").bufferedReader().use { it.readText() }
             page.evaluateJavascript(source) { poll() }
         }
-        page.loadUrl(site + "index.html?gid=6&lang=zh-tw")
+        loadLayout()
     }
 
     @SuppressLint("SetTextI18n")
@@ -71,6 +102,7 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
         if (!isShowing) return
         if (++ticks > 1200 || page.url?.startsWith(site) != true) {
             read.text = "回到繁中戰績總覽後重試"
+            mode.isEnabled = true
             read.isEnabled = true
             return
         }
@@ -82,6 +114,7 @@ class LabWindow(private val owner: Activity, private val preview: (String) -> Un
                 done != null && page.url?.startsWith(site) == true -> { preview(done.toString()); dismiss() }
                 result == null || result.has("error") -> {
                     read.text = result?.optString("error") ?: "請開啟繁中戰績總覽再試"
+                    mode.isEnabled = true
                     read.isEnabled = true
                 }
                 else -> {
