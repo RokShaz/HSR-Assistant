@@ -11,7 +11,7 @@
 [![版本](https://img.shields.io/badge/4.9.0-beta.15-b45c09)](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.15)
 [![授權](https://img.shields.io/badge/license-AGPL--3.0-424b5a)](LICENSE)
 
-[下載與安裝](#下載與安裝) · [匯入角色](#匯入角色) · [測試進度](#測試進度) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
+[下載與安裝](#下載與安裝) · [匯入角色](#匯入角色) · [功能一覽](#功能一覽) · [第一次使用](#第一次使用) · [常見問題](#常見問題) · [回報問題](https://github.com/RokShaz/HSR-Assistant/issues)
 
 </div>
 
@@ -46,7 +46,7 @@ Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下
 
 [帳號資料、登入隱私與遊戲畫面補讀](docs/hoyolab.md)
 
-## 測試進度
+## 功能一覽
 
 | 功能 | Beta 15 可用範圍 | 使用前要確認 |
 | --- | --- | --- |
@@ -55,27 +55,17 @@ Windows 包已內建 **MFAAvalonia、Python 3.13 和 .NET 10**。不用另外下
 | 日常與體力 | 可單項試跑每日實訓、清體力，另可安排歷戰餘響和每日排程 | 先核對遊戲帳號、隊伍與資源消耗設定，再開排程 |
 | 支線、主線、活動、探索與解謎 | 測試中。依畫面追蹤目標、記錄進度，卡住時可嘗試繞路或請求接手 | 受場景、版本和串流延遲影響，仍需人工核對特殊機關、跟隨事件和劇情選項 |
 
-### 雷電雲手機實測
+### 任務記憶與選用的 AI 協助
 
-- **戰績讀取**　以 16 人及 33 人帳號測試切換。Beta 14 的 33 人名單逐一核對了 198 個遺器位置、52 件已穿戴遺器的 260 個主副詞條，以及 134 個行跡顯示值。未逐一驗證行跡樹小節點和套裝名稱。
-- **配隊判斷**　實測兩隊平均練度都是 74，但一名生存角色缺光錐與位面飾品，另一名沒有遺器。調度台列出缺口並建議先養成。這輪驗證範圍是規劃結果，未進行高難實戰。
-- **程式內升級**　Android 從 Beta 14 更新至 Beta 15 後保留登入、33 人名單和原匯入時間。Beta 15 在規劃規則變更時會用目前帳號 24 小時內的有效戰績重算舊計畫。Windows 已驗證發行檔校驗值，本輪未在 Windows 實機操作。
-
-[雲手機測試紀錄](docs/ldcloud-checks.md) · [Beta 15 更新說明](https://github.com/RokShaz/HSR-Assistant/releases/tag/v4.9.0-beta.15)
-
-### 支線與 AI 協助
-
-調度台會比對任務標題、目標與操作後的畫面。追蹤欄消失或換了任務時，不直接判為完成。已驗證的路線可供下次尋路參考。連續戰敗會重新檢查隊員。
+調度台會比對任務標題、目標與操作後的畫面。追蹤欄消失或換了任務時，不直接判為完成。已驗證的路線可供下次尋路參考。連輸兩次會重新檢查隊員。
 
 Windows 新安裝預設選用 Lumine 2，模型權重和 GPU 服務需另裝。服務未就緒時沿用本機流程。Android 需手動啟用。已辨識的機關優先使用離線解法，AI 在任務求助或活動代打時才介入。
-
-**開發中，Beta 15 尚未包含**　[PR #10](https://github.com/RokShaz/HSR-Assistant/pull/10) 改善室內支線重新定位，已有「前往」時保留追蹤，並為大型遊戲資源下載加入定期進度紀錄。盧卡試煉的小飛懸停仍待驗證。
 
 [任務記憶、尋路與本機攻略](docs/experience.md) · [Lumine 2 安裝及測試](docs/lumine2.md)
 
 ## 程式內更新
 
-**從 Beta 8 開始**，兩端都可以直接查詢 GitHub Releases 和下載新版。舊版需要手動安裝一次。
+兩端都能從 GitHub Releases 檢查及下載更新。升級後若規劃規則變更，調度台會用目前帳號 24 小時內的有效戰績重算舊計畫，保留原匯入時間。
 
 | 平台 | 步驟 |
 | --- | --- |
@@ -116,15 +106,6 @@ Windows 新安裝預設選用 Lumine 2，模型權重和 GPU 服務需另裝。�
 
 Windows 版在 MFAAvalonia 中直接開啟總覽。左側搜尋任務，右側查看最近執行結果。畫面示範初次使用時尚未安裝助手的狀態。設定完成後，「設定助手」會變成「開始執行」。
 
-### Android 總覽與設定
-
-<p align="center">
-  <img src="docs/android.png" width="43%" alt="手機總覽與單項執行">
-  <img src="docs/shizuku.png" width="40%" alt="Shizuku 授權前的設定頁">
-</p>
-
-以上為手機尺寸的介面預覽，使用模擬的助手與授權狀態。首屏顯示已選任務、完成步驟、執行方式及排程。
-
 ## 常見問題
 
 **更新時如何保留設定？**
@@ -137,11 +118,11 @@ Windows 程式內更新會保留 `userdata` 及 `mfa/config`。Android 同套件
 
 **可以在電腦背景執行嗎？**
 
-`PC-Background.cmd` 提供實驗性的 Windows 子會話模式，需要系統支援和使用者確認。請先結束前景模式。一般執行不需要安裝 OK-Manager。
+`PC-Background.cmd` 提供實驗性的 Windows 子會話模式，需要系統支援和使用者確認。請先結束前景模式。
 
-**需要 MirrorChyan 或 AI 金鑰嗎？**
+**需要 AI 金鑰嗎？**
 
-目前直接從 GitHub 免費下載，MirrorChyan 尚未啟用。一般本機流程不需 AI 金鑰。開啟 AI 後畫面會傳給指定服務，使用雲端 API 可能產生費用。
+一般本機流程不需 AI 金鑰。開啟 AI 後畫面會傳給指定服務，使用雲端 API 可能產生費用。
 
 ## 回報與開發
 
@@ -151,10 +132,8 @@ Windows 程式內更新會保留 `userdata` 及 `mfa/config`。Android 同套件
 
 [建置流程](.github/workflows/build.yml) · [MFA 主介面](desktop/mfa/README.md) · [更新服務](docs/updates.md) · [AGPL-3.0](LICENSE) · [第三方授權](licenses/)
 
-## 相關專案
+## 使用的元件
 
 - [MFAAvalonia](https://github.com/MaaXYZ/MFAAvalonia) 與 [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 提供 Windows 主介面與指令執行框架。[隨附元件及對應原始碼](licenses/windows.md)
 - [三月七小助手](https://github.com/moesnow/March7thAssistant) 提供部分 Windows 遊戲任務的執行能力。
 - [Shizuku API 13.1.5](https://github.com/RikkaApps/Shizuku-API) 提供 Android ADB 授權與使用者服務。
-- [OK-Manager](https://github.com/ok-oldking/ok-manager) 的任務管理與子會話操作方式提供了設計參考。
-
