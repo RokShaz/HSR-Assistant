@@ -602,7 +602,7 @@ function drawTeams() {
     const on = S.settings.modes[m.mode];
     h += `<section class="mode"><header><h3>${esc(m.title)}</h3><p>${!on ? "在設定裡關著，不會打" : m.ready ? (onPhone() ? "每週打一輪，開打前請你照這裡排隊伍" : "會自動打") : "練度還不夠，先不打"}</p></header>`;
     h += m.teams.map((t, i) => `<div class="train"><h4>${i ? "下半" : "上半"}，平均練度 <span class="num">${t.ready}</span></h4><div class="cars">${t.members.map(c =>
-      `<div class="car">${face(c)}<b>${esc(c.name)}</b><small>${esc(c.role)}</small><div class="gauge" role="img" aria-label="練度 ${c.score}"><i style="width:${c.score}%"></i></div></div>`).join("")}</div>${t.wish.length ? `<p class="wish">之後抽到${esc(t.wish.join("或"))}會更強。</p>` : ""}</div>`).join("") || `<p class="lead">能當主力的角色還不夠。</p>`;
+      `<div class="car">${face(c)}<b>${esc(c.name)}</b><small>${esc(c.role)}</small><div class="gauge" role="img" aria-label="練度 ${c.score}"><i style="width:${c.score}%"></i></div></div>`).join("")}</div>${(t.issues||[]).map(s=>`<p class="tip">${esc(s)}</p>`).join("")}${t.wish.length ? `<p class="wish">之後抽到${esc(t.wish.join("或"))}會更強。</p>` : ""}</div>`).join("") || `<p class="lead">能當主力的角色還不夠。</p>`;
     h += `</section>`;
   }
   h += `<details class="weak" data-k="weak"><summary>填本期弱點，配隊會更準</summary><p class="lead">遊戲裡每一關都會寫推薦屬性，照著點就好。換期時記得改。</p>${plan.modes.map(m => [0, 1].map(i =>
@@ -617,7 +617,8 @@ function card(c) {
   return `<details class="hero" data-k="h${c.id}"><summary>${face(c)}<span><b>${esc(c.name)}</b><small>${esc(brief)}</small></span><span class="num" aria-label="練度">${c.score}</span></summary><div class="body">
   ${c.gaps.length ? `<ul class="todo">${c.gaps.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
   ${c.panel ? `<p class="tip">${c.level} 級 · 星魂 ${esc(c.panel.rank ?? "待確認")} · ${esc(c.panel.cone)}<br>${esc(c.panel.traces)}<br>${esc(c.panel.stats)}<br>${esc(c.panel.slots)}</p>` : ""}
-  <dl>${d("定位", `${esc(c.path)}，${esc(c.element)}，${esc(c.role)}`)}${d("遺器", c.sets.map(esc).join("<br>") + (c.generic ? "<br>這位沒有專屬推薦，穿通用輔助套就好" : ""))}${d("位面", c.planars.map(esc).join("<br>"))}${d("主詞條", c.mains.map(m => `${esc(m.slot)}：${esc(m.stats)}`).join("<br>"))}${d("副詞條", c.subs.map(esc).join("，再來是"))}${d("光錐", c.cones.map(esc).join("、") + (c.cones4.length ? `<br>沒有的話用四星：${c.cones4.map(esc).join("、")}` : ""))}</dl>
+  ${c.panel?.details?.length ? `<details><summary>已穿戴遺器詞條</summary>${c.panel.details.map(s=>`<p class="tip">${esc(s)}</p>`).join("")}</details>` : ""}
+  <dl>${d("定位", `${esc(c.path)}，${esc(c.element)}，${esc(c.role)}`)}${d("推薦遺器", c.sets.map(esc).join("<br>") + (c.generic ? "<br>這位沒有專屬推薦，穿通用輔助套就好" : ""))}${d("位面", c.planars.map(esc).join("<br>"))}${d("主詞條", c.mains.map(m => `${esc(m.slot)}：${esc(m.stats)}`).join("<br>"))}${d("副詞條", c.subs.map(esc).join("，再來是"))}${d("推薦光錐", c.cones.map(esc).join("、") + (c.cones4.length ? `<br>沒有的話用四星：${c.cones4.map(esc).join("、")}` : ""))}</dl>
   ${c.skins.length ? `<div class="row"><label for="skin${c.id}">遊戲裡穿的造型</label><select id="skin${c.id}" data-skin="${c.id}" data-f="skin${c.id}"><option value="">原本的</option>${c.skins.map(k => `<option value="${esc(k.key)}" ${S.settings.skins[c.id] === k.key ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></div>` : ""}
   <div class="row"><button class="btn" data-act="pin" data-v="${c.id}" aria-pressed="${pin}">${pin ? "取消優先" : "優先養"}</button><button class="btn" data-act="ban" data-v="${c.id}" aria-pressed="${ban}">${ban ? "恢復使用" : "不要用這位"}</button></div></div></details>`;
 }
@@ -626,6 +627,10 @@ function drawBuild() {
   if (!plan) { put("build", blank("還沒有養成建議", "讀取角色之後，這裡會列出先養誰、缺什麼、遺器和光錐怎麼配，並排好體力要刷哪裡。")); return; }
   const f = plan.farm; let h = `<h2>體力刷這些</h2>`;
   if(S.lab) h+=`<p class="tip">HoYoLAB · 尾碼 ${esc(S.lab.suffix)} · ${S.lab.count} 名 · ${esc(labTime(S.lab?.at,plan.exported_at))} · ${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）<br>套裝名稱與未顯示的強化等級待遊戲核對。展開角色可查看光錐、面板與缺件。</p>`;
+  if(S.lab){
+    const rows=plan.cards.filter(c=>c.panel);
+    h+=`<details class="group" data-k="roster-audit"><summary>核對裝備與行跡（${rows.length} 人）</summary><p class="tip">行跡依序為普攻、戰技、終結技、天賦，記憶另列憶靈技和憶靈天賦。顯示值可能包含星魂加成。遺器問號代表未顯示等級。</p>${rows.map(c=>`<p class="tip"><b>${esc(c.name)} · ${c.level} 級</b>　${esc(c.panel.cone)}<br>${esc(c.panel.traces)}<br>${esc(c.panel.slots)}</p>`).join("")}</details>`;
+  }
   if (S.settings.farm === "target" && !onPhone()) h += `<p class="lead">照你在遊戲裡設的培養目標刷。建議把目標設成：${esc(plan.cards[0] ? plan.cards[0].name : "")}</p>`;
   else h += `<p class="lead">由上往下刷，次數是估計值。素材刷完，剩下的體力${onPhone() ? "輪流刷遺器和飾品，有沉浸器就先拿來刷飾品" : "都拿去刷遺器"}。</p>`;
   h += `<ul class="farm">`;

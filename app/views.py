@@ -54,7 +54,7 @@ def plan_view(engine):
     for mode, title in P.MODES.items():
         modes.append({"mode": mode, "title": title, "ready": plan["ready"].get(mode, False), "teams": [
             {"members": [member(cid, team) for cid in team["members"] if cid in chars],
-             "ready": round(team["ready"] * 100), "wish": names(team["wish"])}
+             "issues": team.get("issues", []), "ready": round(team["ready"] * 100), "wish": names(team["wish"])}
             for team in plan["teams"].get(mode, ())]})
 
     in_team = {cid for pair in plan["teams"].values() for team in pair for cid in team["members"]}
