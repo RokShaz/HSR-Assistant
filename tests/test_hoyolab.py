@@ -76,3 +76,21 @@ class ScanTests(unittest.TestCase):
         self.assertIsNone(read(("星魂 4/6",1),("星魂 5/6",1)))
         self.assertEqual(read(("已解鎖星魂 0/6",1)),0)
         self.assertEqual(read(("星魂 6/6",1)),6)
+
+
+class PlanTests(unittest.TestCase):
+    def test_real_planner(self):
+        from bot.hoyolab import summary
+        with open(Path(__file__).resolve().parents[1]/"data/guide.json", encoding="utf8") as f:
+            guide=json.load(f)
+        if not guide.get("cones"):
+            self.skipTest("需要完整攻略")
+        record=parse(guide,sample(),{})
+        plan=P.make_plan(guide,record,P.Domains({},{}))
+        gaps=plan["builds"]["1308"]["gaps"]
+        self.assertFalse(any("套" in g["text"] for g in gaps))
+        self.assertTrue(any("次元球" in g["text"] for g in gaps))
+        card=summary(record["characters"][0])
+        self.assertIn("手部 ?",card["slots"])
+        self.assertIn("次元球 空",card["slots"])
+        self.assertNotIn(record["uid"],json.dumps(card))

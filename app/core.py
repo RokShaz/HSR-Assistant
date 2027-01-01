@@ -262,6 +262,8 @@ class Base:
                 del farmed[cid]   # 角色升級過了，之前刷的素材已經用掉
         plan = P.make_plan(self.guide, export, domains, self.settings, farmed)
         plan["exported_at"], plan["complete"] = export.get("exported_at"), bool(export.get("complete"))
+        from bot.hoyolab import summary
+        plan["panel"] = {cid:summary(h) for cid,h in heroes.items() if h.get("source")=="hoyolab" or h.get("eidolon") is not None}
         plan["half"] = export.get("done") is False            # 手機版讀到一半就停了，先照讀到的排
         plan["failed"] = [f.get("name") for f in export.get("failed") or () if isinstance(f, dict)]
         plan["made_at"] = time.strftime("%Y-%m-%d %H:%M")

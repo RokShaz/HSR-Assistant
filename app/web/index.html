@@ -615,6 +615,7 @@ function card(c) {
   const brief = c.gaps.length ? c.gaps[0] + (c.gaps.length > 1 ? `，還有 ${c.gaps.length - 1} 項` : "") : "沒有明顯缺口";
   return `<details class="hero" data-k="h${c.id}"><summary>${face(c)}<span><b>${esc(c.name)}</b><small>${esc(brief)}</small></span><span class="num" aria-label="練度">${c.score}</span></summary><div class="body">
   ${c.gaps.length ? `<ul class="todo">${c.gaps.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+  ${c.panel ? `<p class="tip">${c.level} 級 · 星魂 ${esc(c.panel.rank ?? "待確認")} · ${esc(c.panel.cone)}<br>${esc(c.panel.traces)}<br>${esc(c.panel.stats)}<br>${esc(c.panel.slots)}</p>` : ""}
   <dl>${d("定位", `${esc(c.path)}，${esc(c.element)}，${esc(c.role)}`)}${d("遺器", c.sets.map(esc).join("<br>") + (c.generic ? "<br>這位沒有專屬推薦，穿通用輔助套就好" : ""))}${d("位面", c.planars.map(esc).join("<br>"))}${d("主詞條", c.mains.map(m => `${esc(m.slot)}：${esc(m.stats)}`).join("<br>"))}${d("副詞條", c.subs.map(esc).join("，再來是"))}${d("光錐", c.cones.map(esc).join("、") + (c.cones4.length ? `<br>沒有的話用四星：${c.cones4.map(esc).join("、")}` : ""))}</dl>
   ${c.skins.length ? `<div class="row"><label for="skin${c.id}">遊戲裡穿的造型</label><select id="skin${c.id}" data-skin="${c.id}" data-f="skin${c.id}"><option value="">原本的</option>${c.skins.map(k => `<option value="${esc(k.key)}" ${S.settings.skins[c.id] === k.key ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></div>` : ""}
   <div class="row"><button class="btn" data-act="pin" data-v="${c.id}" aria-pressed="${pin}">${pin ? "取消優先" : "優先養"}</button><button class="btn" data-act="ban" data-v="${c.id}" aria-pressed="${ban}">${ban ? "恢復使用" : "不要用這位"}</button></div></div></details>`;
@@ -623,6 +624,7 @@ function drawBuild() {
   if (!S) return;
   if (!plan) { put("build", blank("還沒有養成建議", "讀取角色之後，這裡會列出先養誰、缺什麼、遺器和光錐怎麼配，並排好體力要刷哪裡。")); return; }
   const f = plan.farm; let h = `<h2>體力刷這些</h2>`;
+  if(S.lab) h+=`<p class="tip">HoYoLAB · ${esc(plan.exported_at)} · ${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）<br>套裝名稱與未顯示的強化等級待遊戲核對。展開角色可查看光錐、面板與缺件。</p>`;
   if (S.settings.farm === "target" && !onPhone()) h += `<p class="lead">照你在遊戲裡設的培養目標刷。建議把目標設成：${esc(plan.cards[0] ? plan.cards[0].name : "")}</p>`;
   else h += `<p class="lead">由上往下刷，次數是估計值。素材刷完，剩下的體力${onPhone() ? "輪流刷遺器和飾品，有沉浸器就先拿來刷飾品" : "都拿去刷遺器"}。</p>`;
   h += `<ul class="farm">`;

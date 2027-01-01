@@ -156,3 +156,25 @@ def import_data(engine,data):
             if past and (past["level"]>h["level"] or past["eidolon"]>h["eidolon"]):
                 raise Problem("同一角色的等級或星魂倒退，請確認帳號及命途。")
         engine.activate_lab(record,path)
+
+
+def summary(hero):
+    """Only the fields for the role cards, never the account or login data."""
+    weapon=hero.get("light_cone")
+    cone="光錐待確認" if "cone" in hero.get("unread",[]) else "未裝光錐"
+    if weapon:
+        cone=f"{weapon.get('name','光錐')} {weapon.get('level','?')} 級 · 疊影 {weapon.get('superimposition','?')}"
+    stats=hero.get("stats")
+    display="屬性待核對"
+    if isinstance(stats,list) and len(stats)==6:
+        display=" · ".join(f"{k} {v if v is not None else '?'}" for k,v in zip(("生命","攻擊","防禦","速度","暴率%","暴傷%"),stats))
+    relics=hero.get("relics")
+    worn="遺器待補讀"
+    if relics is not None:
+        levels={p.get("slot"):p.get("level") for p in relics.get("pieces",[])}
+        def show(k):
+            return "空" if k not in levels else "?" if levels[k] is None else f"+{levels[k]}"
+        worn=" · ".join(f"{name} {show(k)}" for k,name in P.SLOT_TW.items())
+    traces=hero.get("trace_display") or [s.get("level") for s in hero.get("skills",[])]
+    return dict(rank=hero.get("eidolon"),stats=display,cone=cone,slots=worn,
+                traces="行跡 "+" / ".join(map(str,traces)) if traces else "行跡待補讀")
