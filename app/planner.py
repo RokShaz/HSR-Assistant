@@ -243,7 +243,8 @@ def _relics(guide, cid, hero, subs):
     if not unknown_sets and not planar and len(empty) < 6:
         gaps.append({"kind": "planar", "text": "位面套裝沒湊齊", "size": .18})
     if low:
-        gaps.append({"kind": "relic", "text": "遺器沒滿 +15：" + "、".join(low), "size": .1 + len(low) / 12})
+        label = "先確認遺器星級與強化上限：" if hero.get("source") == "hoyolab" else "遺器沒滿 +15："
+        gaps.append({"kind": "relic", "text": label + "、".join(low), "size": .1 + len(low) / 12})
     if weak:
         gaps.append({"kind": "relic", "text": "副詞條偏弱：" + "、".join(weak), "size": .05 + len(weak) / 20})
     total = sum(v["score"] for v in slots.values()) / 6 * factor

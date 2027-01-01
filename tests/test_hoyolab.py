@@ -215,6 +215,12 @@ class EquipmentReviewTests(unittest.TestCase):
         self.hero["relics"]["pieces"]=self.hero["relics"]["pieces"][:4]
         self.assertEqual(P.equipment_issues(self.hero,True),["缺次元球、連結繩"])
 
+    def test_no_assumed_five_star_cap(self):
+        self.hero["relics"]["pieces"][0]["level"]=12
+        gaps=P.evaluate(self.guide,"1211",self.hero)["gaps"]
+        self.assertFalse(any("+15" in g["text"] for g in gaps))
+        self.assertTrue(any("強化上限" in g["text"] for g in gaps))
+
     def test_sustain(self):
         for s in self.hero["skills"]:
             s["level"]=2
