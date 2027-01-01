@@ -138,6 +138,7 @@ class Pilot:
         """讀全部角色。每讀完一頁、或中途停下來，都會先把讀到的交給 keep。
         note：每讀一個人就把進度交給它存起來；past：上次跑到一半 App 被關掉時存的進度，接著讀；known：上次完整讀到的，沒變的人直接沿用。"""
         self.counted = Census(self.body, self.guide)
+        self.counted.rank_enabled = bool((self.settings.get("read") or {}).get("eidolon"))
         self.counted.note = note
         self.counted.remember(known)
         if past:

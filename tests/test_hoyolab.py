@@ -63,3 +63,16 @@ class RecordTests(unittest.TestCase):
             with self.assertRaises(Problem):
                 import_data(engine,dict(snapshot=self.data,confirm=uid))
         engine.activate_lab.assert_not_called()
+
+
+class ScanTests(unittest.TestCase):
+    def test_no_visual_guess(self):
+        from bot.census import rank_text
+        from types import SimpleNamespace as Box
+        def read(*items):
+            return rank_text(Box(texts=[Box(text=s,score=q) for s,q in items]))
+        self.assertIsNone(read(("星魂",1),("第3星魂",1)))
+        self.assertIsNone(read(("星魂 4/6",.5)))
+        self.assertIsNone(read(("星魂 4/6",1),("星魂 5/6",1)))
+        self.assertEqual(read(("已解鎖星魂 0/6",1)),0)
+        self.assertEqual(read(("星魂 6/6",1)),6)
