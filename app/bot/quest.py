@@ -1025,6 +1025,9 @@ class Quests:
         # 找互動的字在真手機上一次要 .3 秒。離標記還遠、路也走得順的時候用不到，兩三秒看一次就好：少看這一塊，轉彎才來得及
         near_by = fresh or self.tour or self.walker.fails or (mark[2] <= 20 if mark else not led)
         prompts = self.prompts(view) if near_by else []
+        # 在路徑估算沿用舊距離之前，先用當前畫面排除遠處的調查。
+        if prompts and self._tea_step() and not self._at_tea_table(mark, view):
+            prompts = []
         if mark and mark[2] > 3 and not self.tour and not W.TIME_BOOK.match(self.goal):      # 看得到標記就是在對的時空了，旁邊的典籍再按會切回去
             prompts = [p for p in prompts if not W.TIME_BOOK.match(fold(p.text))]
         self.spot = mark[:2] if mark else None
@@ -1049,8 +1052,6 @@ class Quests:
             if self.tour and (self.tour.blind or mark[2] > 30 and not self.tour.reason.startswith("走不到")):      # 找著找著標記出來了，或換成比較遠的下一個了
                 self.tour = None
                 self.walker.reset()
-        if prompts and self._tea_step() and not self._at_tea_table(mark):
-            prompts = []  # 搜尋模式也不能點遠處的調查
         # 名字和目標對得上就點；標記還很遠的話，是剛好同名的別人
         useful = [p for p in prompts if self._about(p)] if not mark or mark[2] <= 15 else []
         if prompts and (useful or self.tour and not self.tour.trial or mark and mark[2] <= 6 or not mark and (self.empty > 1 or self._beside(view))):
@@ -1331,9 +1332,13 @@ class Quests:
             return False
         return True
 
-    def _at_tea_table(self, mark):
-        # 貼近茶桌時標記可能消失，沿用最近已確認的距離。
-        return mark[2] <= 6 if mark else 0 < self.meters <= 6
+    def _at_tea_table(self, mark, view=None):
+        # 重登或換步驟會清空距離。先看畫面和小地圖，兩者都消失才沿用記錄。
+        if mark:
+            return mark[2] <= 6
+        if view is not None and view.target is not None:
+            return self._beside(view)
+        return 0 < self.meters <= 6
 
     def _tea_step(self):
         # 「杜老闆」是茶的所有者，此時要調查茶桌，不要再找他聊天。
@@ -1369,6 +1374,8 @@ class Quests:
                 return None                                    # 跳出別的畫面了，下一輪再看
             now = next((p for p in self.prompts(view) if near(fold(p.text), key) > .7), None)
             if now:
+                if self._tea_step() and not self._at_tea_table(view.marker(), view):
+                    return None
                 return now
             walker.atlas.follow(view.map)
             if walker.atlas.blind or walker.atlas.age != age or walker.toward(view, spot, fine=True) != "moving":
