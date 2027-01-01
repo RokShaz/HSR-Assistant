@@ -796,7 +796,7 @@ function phoneBox() {
   if (!box.open) box.showModal();
 }
 let labData;
-window.labPreview = data => {
+function labPreview(data) {
   if (!data?.rows?.length || data.format !== "hsr-lab-1") return;
   const dlg = $("#lab-box");
   const choice = (name, id, paths) => data.rows.some(r=>r.panel[0]===name) ?
@@ -809,9 +809,9 @@ window.labPreview = data => {
   <label>遊戲 UID <input id="lab-confirm" inputmode="numeric" maxlength="10" autocomplete="off"></label>
   <p id="lab-error" role="alert"></p>
   <div class="row"><button class="btn" data-act="lab-use">套用並規劃</button><button class="btn" data-act="lab-cancel">取消</button></div>`;
+  dlg.onclose=()=>{labData=null;dlg.replaceChildren();};
   dlg.showModal();
-};
-$("#lab-box").onclose=()=>{labData=null;$("#lab-box").replaceChildren();};
+}
 async function openLab(){
   if (busy()) return toast("請先停止任務，再登入或切換帳號");
   if (onPhone()) { location.assign("/open-hoyolab"); return; }
@@ -819,7 +819,7 @@ async function openLab(){
     const r=await fetch("/api/lab/open",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:"{}"});
     const data=await r.json();
     if(!r.ok) return toast(data.error);
-    window.labPreview(data);
+    labPreview(data);
   } catch { toast("戰績視窗連線已中斷，請重新開啟"); }
 }
 async function useLab(b){
@@ -914,7 +914,7 @@ document.addEventListener("change", ev => {
 });
 go(["run","jade","teams","build","setup"].includes(store.get("page")) ? store.get("page") : "run");
 loop();
-if(location.hash==="#hoyolab" && location.hostname==="127.0.0.1" && location.port==="8720"){
+if(typeof location!=="undefined" && location.hash==="#hoyolab" && location.hostname==="127.0.0.1" && location.port==="8720"){
   history.replaceState(null,"","/");refresh().then(()=>{if(S?.local) openLab();});
 }
 </script>

@@ -178,3 +178,39 @@ def summary(hero):
     traces=hero.get("trace_display") or [s.get("level") for s in hero.get("skills",[])]
     return dict(rank=hero.get("eidolon"),stats=display,cone=cone,slots=worn,
                 traces="行跡 "+" / ".join(map(str,traces)) if traces else "行跡待補讀")
+
+
+def advice(guide, lab, plan, now=None):
+    """Only local guide names and bounded numeric fields may reach Lumine."""
+    if not lab or not plan:
+        return {}
+    now = now or datetime.now(timezone.utc)
+    try:
+        age = now - datetime.fromisoformat(lab["exported_at"])
+    except (ValueError, TypeError, KeyError):
+        return {}
+    if age < -timedelta(minutes=5) or age > timedelta(hours=24):
+        return {}
+    heroes,_=P.load_roster(guide,lab)
+    result={}
+    for item in plan.get("queue",[]):
+        cid=item["cid"]
+        if cid not in heroes or cid not in plan["builds"]:
+            continue
+        h=heroes[cid]
+        build=plan["builds"][cid]
+        name=guide["characters"][cid]["tw"].split("（")[0]
+        pieces=(h.get("relics") or {}).get("pieces")
+        result[name]=dict(level=int(h["level"]),score=round(build["score"]*100),
+                          missing=None if pieces is None else max(0,6-len(pieces)))
+    return result
+
+
+def hint(roles):
+    if not roles:
+        return ""
+    short=[]
+    for name, row in list(roles.items())[:8]:
+        lack=row["missing"]
+        short.append(f"{name}{row['level']}級" + (f"缺{lack}件" if lack else ""))
+    return " 戰績養成順序供參考，實際上陣以畫面為準。"+"、".join(short)+"。"

@@ -363,6 +363,9 @@ class Engine(Base):
     def _own(self, job, keys, first):
         """請操作員照順序做這幾件事，一次權限視窗就夠。"""
         settings = {k: self.settings[k] for k in ("story", "grow", "ai", "jade")}
+        if self.lab:
+            from bot.hoyolab import advice
+            settings["role_advice"] = advice(self.guide,self.lab,self.plan)
         orders, places = [], []
         for number, key in enumerate(keys):
             order = {"kind": key, "settings": settings}

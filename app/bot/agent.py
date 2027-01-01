@@ -309,7 +309,8 @@ class Agent:
         try:
             if self.lumine_server is None:
                 server = Server(self.helper.url)
-                server.start(self.goal, self.hint)
+                context = getattr(self.helper, "roster_hint", "")
+                server.start(self.goal, self.hint + context if isinstance(context,str) and context else self.hint)
                 self.lumine_server = server
                 self.run.say("Lumine 2 已連線，開始處理目前目標")
             image = view.image

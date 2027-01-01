@@ -94,3 +94,19 @@ class PlanTests(unittest.TestCase):
         self.assertIn("手部 ?",card["slots"])
         self.assertIn("次元球 空",card["slots"])
         self.assertNotIn(record["uid"],json.dumps(card))
+
+
+class HintTests(unittest.TestCase):
+    def test_no_account_in_lumine(self):
+        from bot.hoyolab import advice,hint
+        guide=dict(characters={"1308":dict(cn="黄泉",tw="黃泉",path="虚无")})
+        r=sample()
+        r["characters"]=[dict(name="黄泉",level=60,seen="private",relics=dict(pieces=[]))]
+        r["exported_at"]=r["at"]
+        p=dict(queue=[dict(cid="1308")],builds={"1308":{"score":.54}})
+        msg=hint(advice(guide,r,p))
+        self.assertIn("黃泉60級缺6件",msg)
+        self.assertNotIn(r["uid"],msg)
+        self.assertNotIn("private",msg)
+        r["exported_at"]="2020-01-01T00:00:00+00:00"
+        self.assertFalse(advice(guide,r,p))

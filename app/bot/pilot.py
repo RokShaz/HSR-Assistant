@@ -50,6 +50,9 @@ class Pilot:
         if getattr(self.helper, "lumine", False) is True and self.helper.ready and self.helper.test():
             self.helper.on = False
             run.say("Lumine 2 未就緒，這輪沿用本機流程，下次任務再連線")
+        if settings.get("role_advice") and self.helper.lumine is True:
+            from .hoyolab import hint
+            self.helper.roster_hint = hint(settings["role_advice"])
         self.respond = Responder(self.body)
         self.chores = Chores(self.body)
         self.drilled = 0          # 主線打輸後已經補強過幾次
@@ -419,6 +422,12 @@ class Pilot:
             self.run.say(f"編隊後重新辨識到 {len(party)} 名角色")
         if not party:
             return False
+        roles = getattr(self, "settings", {}).get("role_advice", {})
+        if roles:
+            # 只調整已辨認的隊員順序，不從戰績猜測誰已上陣。
+            party.sort(key=lambda entry: roles.get(entry[1], {}).get("score", 101))
+            if self.helper.lumine is True:
+                self.helper.roster_hint = " 已連敗，先確認生存能力與裝備，再重試。"
         self.run.say("連輸兩次，先強化目前的隊伍：" + "、".join(label for _, label in party))
         self.grow(party)
         return True

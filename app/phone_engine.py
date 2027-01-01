@@ -197,7 +197,9 @@ class PhoneEngine(Base):
             return job.stopping
 
         self.run = Run(say, stopped, wait, self.user / "diary.txt", self.user / "lapse")
-        return Pilot(hands, self._reader(), self.run, self.settings, self.guide, Ledger(self.user / "jade.json"), self.root / "data")
+        from bot.hoyolab import advice
+        settings = {**self.settings, "role_advice":advice(self.guide,self.lab,self.plan)}
+        return Pilot(hands, self._reader(), self.run, settings, self.guide, Ledger(self.user / "jade.json"), self.root / "data")
 
     def _guard(self, job, work, *about):
         """執行一段；卡住時留下紀錄檔，把原因改成看得懂的錯誤。"""
