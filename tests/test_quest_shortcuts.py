@@ -909,6 +909,24 @@ class WhereTheTargetIs(unittest.TestCase):
         q._follow(page, False)
         return q
 
+    def test_indoor_side_retry_keeps_the_tracked_quest(self):
+        q = self.follow()
+        q.kind = "side"
+        q.body.tap.reset_mock()
+        q._travel.reset_mock()
+        page = screen(("尋人記・冷暖歲月", 710, 120), ("停止追蹤", 1060, 658), ("前往", 1300, 658))
+        self.assertTrue(q._follow(page, True))
+        q.body.tap.assert_called_once_with(page.texts[-1])
+        q._travel.assert_called_once_with(10, pressed=1)
+
+    def test_side_retry_without_travel_retracks(self):
+        q = self.follow()
+        q.kind = "side"
+        q.body.tap.reset_mock()
+        page = screen(("停止追蹤", 1060, 658))
+        q._follow(page, True)
+        self.assertEqual([c.args[0].text for c in q.body.tap.call_args_list], ["停止追蹤", "開始追蹤"])
+
     def test_a_place_cut_in_pieces_is_joined(self):
         """「翁法羅斯-「」「半神議院」黎明雲崖」分成兩段讀到：只拿前半段就查不到官方地圖。"""
         u = [Text("翁法羅斯-「", 613, 82, 705, 102), Text("半神議院」黎明雲崖", 712, 82, 880, 102), Text("200", 1100, 82, 1130, 102), Text("• 跟隨來古士", 622, 169, 850, 195)]
