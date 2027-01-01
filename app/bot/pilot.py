@@ -89,7 +89,7 @@ class Pilot:
             raise Stuck("叫不出遊戲，先自己打開星穹鐵道再開始")
         end, strange = clock.now() + minutes * 60, None
         last, changed = None, clock.now()
-        download_limit = changed + 2 * 3600
+        download_limit = changed + 8 * 3600
         while clock.now() < end:
             view = body.look()
             if view.has(W.METERED):

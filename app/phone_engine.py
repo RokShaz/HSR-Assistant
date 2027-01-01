@@ -485,7 +485,7 @@ class PhoneEngine(Base):
 
         def keep(roster):
             """讀到一半也先存起來，中途停下來才不會白讀。"""
-            if roster["characters"]:
+            if not self.lab and roster["characters"]:
                 kept.append(len(roster["characters"]))
                 self._keep(self._blend(roster, last))
 
@@ -506,6 +506,8 @@ class PhoneEngine(Base):
             raise
         if not roster["characters"]:
             raise Problem("一個角色都沒讀到，紀錄傳給我看看是哪裡不一樣")
+        if self.lab and not roster.get("done"):
+            raise Problem("遊戲畫面未讀完，保留原有 HoYoLAB 戰績")
         self._keep(self._blend(roster, last))
 
     @staticmethod

@@ -33,7 +33,7 @@
       });
       const name=list[i];
       const card=await waitFor(a=>button(name));
-      const pos=lines().indexOf(name), rank=+lines()[pos+2];
+      const cards=lines(), pos=cards.indexOf(name), level=cards[pos+1], rank=+cards[pos+2];
       card.click();
       const panel=await waitFor(a=>{
         const j=a.indexOf("全部角色")+1, k=a.indexOf("即時便箋",j);
@@ -43,8 +43,9 @@
       if (rows.some(row=>row.panel[0]===name)) throw Error("角色清單順序改變，請重試。");
       await new Promise(resolve=>setTimeout(resolve,350));
       const again=lines(), begin=again.indexOf("全部角色")+1;
-      if(uid(again)!==id || again[begin]!==name || !Number.isInteger(rank)) throw Error("帳號或角色已變更");
-      rows.push({rank,panel:again.slice(begin,again.indexOf("即時便箋",begin))});
+      const end=again.indexOf("即時便箋",begin);
+      if(!begin || end<=begin || uid(again)!==id || again[begin]!==name || again[begin+1]!==level || !Number.isInteger(rank)) throw Error("帳號或角色已變更");
+      rows.push({rank,panel:again.slice(begin,end)});
     }
     if (state.cancel || uid(lines())!==id) throw Error("已停止或帳號已改變");
     const file={format:"hsr-lab-1",uid:id,count,at:new Date().toISOString(),rows,
