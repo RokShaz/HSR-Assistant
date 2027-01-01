@@ -29,6 +29,18 @@ TITLE = {"main": "主線", "side": "支線"}
 WAR = fold(WAR_TITLE)
 
 
+def download_progress(view):
+    """只認遊戲啟動時的已下載量，瞬時速度變化不代表進度。"""
+    text = "".join(t.text for t in view.texts).replace(" ", "").upper()
+    if not any(label in text for label in ("檔案下載中", "文件下载中", "資源下載中", "资源下载中")):
+        return None
+    match = re.search(r"(\d+(?:\.\d+)?)MB[/／](\d+(?:\.\d+)?)MB", text)
+    if match:
+        done, total = map(float, match.groups())
+        if 0 <= done <= total and total > 0:
+            return done, total
+
+
 class Pilot:
     def __init__(self, hands, reader, run, settings, guide, ledger=None, data=None):
         self.hands, self.run, self.settings, self.guide = hands, run, settings, guide
@@ -73,11 +85,25 @@ class Pilot:
         if not hands.front() and not hands.launch():
             raise Stuck("叫不出遊戲，先自己打開星穹鐵道再開始")
         end, strange = clock.now() + minutes * 60, None
+        last, changed = None, clock.now()
+        download_limit = changed + 2 * 3600
         while clock.now() < end:
             view = body.look()
             if view.has(W.METERED):
                 self._please("遊戲要用行動網路下載東西，請你決定要不要下載", view)
                 end = clock.now() + 20 * 60
+                continue
+            progress = download_progress(view)
+            if progress and not view.has(W.TERMS, W.RETRY, W.CONFIRM, W.CANCEL):
+                now = clock.now()
+                if last is None or progress[1] != last[1] or progress[0] > last[0]:
+                    if last is None or progress[1] != last[1]:
+                        self.run.say(f"遊戲資源下載中，共 {progress[1]:g} MB，等待下載完成")
+                    last, changed = progress, now
+                if now - changed >= 180 or now >= download_limit:
+                    raise Stuck("遊戲資源下載停滯或等候逾時，請檢查下載進度與連線")
+                strange, end = None, now + minutes * 60
+                body.sleep(5)
                 continue
             kind = self.respond.step(view)
             if kind is None:
