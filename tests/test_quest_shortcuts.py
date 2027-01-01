@@ -1194,3 +1194,30 @@ class GuardMemory(unittest.TestCase):
         self.assertFalse(self.q._guard_memory())
         self.q.title, self.q.goal = "寻人记旧日重现", fold("擊敗敵人")
         self.assertFalse(self.q._guard_memory())
+
+
+class TeaTable(unittest.TestCase):
+    def setUp(self):
+        self.q = Quests(Mock())
+        self.q.kind, self.q.title, self.q.goal = "side", "尋人記・得閒飲茶", fold("品嚐杜老闆的新茶")
+        self.owner = Text("杜老闆", 974, 408, 1050, 434)
+        self.table = Text("調查", 974, 345, 1018, 371)
+
+    def read(self, *items):
+        v = view(scene(TEAL))
+        v.reader.read.return_value = list(items)
+        return self.q.prompts(v)
+
+    def test_taste_not_shop(self):
+        self.assertEqual(self.read(self.owner, self.table), [self.table])
+        self.assertEqual(self.read(self.owner), [])
+        self.assertFalse(self.q._about(self.owner))
+
+    def test_find_owner_before_tasting(self):
+        self.q.goal = fold("在金人巷尋找杜老闆")
+        self.assertTrue(self.q._about(self.owner))
+        self.assertIn(self.owner, self.read(self.owner, self.table))
+
+    def test_other_chapters_unaffected(self):
+        self.q.title = "尋人記・舊日重現"
+        self.assertIn(self.owner, self.read(self.owner))
