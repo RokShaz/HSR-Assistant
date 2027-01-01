@@ -98,8 +98,11 @@ def choose(releases, kind, current):
     return max(choices, key=lambda pair: pair[0])[1] if choices else None
 
 
-def fetch(url):
-    response = urlopen(Request(url, headers={"User-Agent": "HSR-Assistant-Updater"}), timeout=35)
+def fetch(url, offset=0):
+    headers = {"User-Agent": "HSR-Assistant-Updater"}
+    if offset:
+        headers["Range"] = f"bytes={offset}-"
+    response = urlopen(Request(url, headers=headers), timeout=35)
     from urllib.parse import urlsplit
     dest = urlsplit(response.geturl())
     if dest.scheme != "https" or dest.hostname not in {
@@ -130,6 +133,85 @@ def save_package(response, target, asset, report):
         finally:
             stream.close()
             temp.unlink(missing_ok=True)
+
+
+def download_package(target, asset, report):
+    """Resume only bytes belonging to this digest. Never install a partial file."""
+    import errno
+    from http.client import IncompleteRead
+    from urllib.error import HTTPError
+
+    size, checksum = asset["size"], asset["digest"]
+    partial = target.with_name(target.name + "." + checksum + ".part")
+    if partial.is_symlink() or (partial.exists() and partial.stat().st_nlink != 1):
+        raise PermissionError("invalid partial file")
+    for old in target.parent.glob(target.name + ".*.part"):
+        if old != partial and re.fullmatch(re.escape(target.name) + r"\.[a-f0-9]{64}\.part", old.name):
+            old.unlink(missing_ok=True)
+    for attempt in range(3):
+        received = partial.stat().st_size if partial.exists() else 0
+        if received > size:
+            partial.unlink()
+            received = 0
+        try:
+            if received < size:
+                with (fetch(asset["url"], received) if received else fetch(asset["url"])) as source:
+                    if getattr(source, "status", 200) == 206:
+                        if source.headers.get("Content-Range") != f"bytes {received}-{size-1}/{size}":
+                            partial.unlink(missing_ok=True)
+                            raise ValueError("range")
+                    else:
+                        # The server ignored Range. Never append a second full file.
+                        received = 0
+                    with partial.open("ab" if received else "wb") as output:
+                        while block := source.read(256 * 1024):
+                            received += len(block)
+                            if received > size:
+                                raise ValueError("oversize")
+                            output.write(block)
+                            report(received * 100 // size, attempt)
+                if received != size:
+                    raise ConnectionError("truncated")
+            with partial.open("rb") as stream:
+                if not verify_package(stream, checksum):
+                    raise ValueError("digest")
+            os.replace(partial, target)
+            return
+        except ValueError:
+            partial.unlink(missing_ok=True)
+            raise
+        except HTTPError as error:
+            error.close()
+            if error.code == 416:
+                partial.unlink(missing_ok=True)
+            elif error.code not in (408, 500, 502, 503, 504):
+                raise
+            if attempt == 2:
+                raise
+        except (OSError, IncompleteRead) as error:
+            if getattr(error, "errno", None) in (errno.ENOSPC, errno.EACCES, errno.EROFS):
+                raise
+            if attempt == 2:
+                raise ConnectionError("interrupted") from error
+
+
+def download_error(error):
+    import errno
+    from urllib.error import HTTPError
+    if isinstance(error, HTTPError):
+        return f"GitHub 下載失敗（HTTP {error.code}），請稍後重試。"
+    if getattr(error, "errno", None) == errno.ENOSPC:
+        return "儲存空間不足，請騰出空間後重試。"
+    if isinstance(error, PermissionError):
+        return "無法寫入更新檔，請檢查安裝目錄。"
+    if isinstance(error, ConnectionError):
+        return "傳輸中斷，請檢查網路後再次下載同一版本，將嘗試續傳。"
+    if isinstance(error, ValueError):
+        return {"digest":"SHA-256 不符，已丟棄下載檔，請重新檢查更新。",
+                "range":"伺服器回傳的續傳範圍不符，請重新下載。",
+                "oversize":"檔案超過發行大小，已停止下載。",
+                "unexpected host":"下載網址不在允許清單，已停止下載。"}.get(str(error), "安裝包無效，請重新檢查更新。")
+    return "無法儲存更新，請檢查裝置儲存空間後重試。"
 
 
 class Updater:
@@ -185,9 +267,10 @@ class Updater:
                 else:
                     self.set("current", "目前已是最新版本。")
             elif action == "download":
-                with fetch(self.asset["url"]) as source:
-                    save_package(source, self.target, self.asset,
-                        lambda pct: self.set("downloading", f"正在下載 {pct}%", pct))
+                def progress(pct, attempt):
+                    prefix = f"重新連線 {attempt}/2，" if attempt else ""
+                    self.set("downloading", prefix + f"正在下載 {pct}%", pct)
+                download_package(self.target, self.asset, progress)
                 self.set("ready", "SHA-256 驗證通過，可以安裝。", 100)
             else:
                 with self.target.open("rb") as stream:
@@ -200,10 +283,10 @@ class Updater:
                 else:
                     self.engine.pending_update = self.engine.prepare_upgrade(self.root, self.target, self.asset["tag"])
                     self.set("restart", "已備妥，請關閉桌面主視窗以套用更新。", 100)
-        except Exception:
+        except Exception as error:
             self.engine.installing = False
             self.set("error", {"check":"無法從 GitHub 取得版本，請稍後重試。",
-                               "download":"下載或校驗失敗，請檢查網路與可用空間。",
+                               "download":download_error(error),
                                "install":"驗證或安裝失敗，原版本已保留。請重新檢查更新。"}[action])
 
 
