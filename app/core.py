@@ -9,13 +9,14 @@ import threading
 import time
 from collections import deque
 from contextlib import suppress
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import guide_builder
 import planner as P
 
 VERSION = "4.9"
+LAB_RULES = 1
 AI_MODEL = "claude-haiku-5-5"
 DEFAULTS = {
     "modes": {"daily": True, "power": True, "echo": True, "divergent": True, "currencywars": True,
@@ -180,9 +181,33 @@ class Base:
         active = self.state.get("lab_uid")
         if isinstance(active,str) and re.fullmatch(r"[0-9]{9,10}",active):
             self.lab = load_json(self.user/"hoyolab"/(active+".json"), None)
-            if not self.lab or self.lab.get("uid") != active:
+            if not isinstance(self.lab, dict) or self.lab.get("uid") != active:
                 self.lab = self.plan = None
+            elif not isinstance(self.plan, dict) or self.plan.get("lab_rules") != LAB_RULES or self.plan.get("exported_at") != self.lab.get("exported_at"):
+                self._upgrade_lab_plan()
         self._wake = threading.Event()
+
+    def _upgrade_lab_plan(self):
+        """Only refresh the active local snapshot. Do not sign in or switch accounts at startup."""
+        record = self.lab
+        self.plan = None
+        prior = self.state
+        try:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(record["exported_at"])
+            if not -timedelta(minutes=5) <= age <= timedelta(hours=24):
+                raise ValueError
+            heroes, unknown = P.load_roster(self.guide, record)
+            if (record.get("source") != "hoyolab" or not record.get("done") or not heroes
+                    or unknown or len(heroes) != len(record["characters"])):
+                raise ValueError
+            tables = load_json(self.root / "data" / "domains.json", {})
+            self.state = copy.deepcopy(prior)
+            self.plan_for(record, P.Domains(tables.get("drops"), tables.get("names")))
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, IndexError, OSError, Problem):
+            self.plan, self.state = None, prior
+            self.startup_notice = (self.startup_notice + " 舊版規劃未套用，請重新讀取 HoYoLAB 戰績。").strip()
+            self.log.append(self.startup_notice)
+            self.log_count += 1
 
     def activate_lab(self, record, path):
         """Only a complete, explicitly matched account can replace the active plan."""
@@ -286,6 +311,8 @@ class Base:
             if cid not in heroes or farmed[cid]["sig"] != P.signature(heroes[cid]):
                 del farmed[cid]   # 角色升級過了，之前刷的素材已經用掉
         plan = P.make_plan(self.guide, export, domains, self.settings, farmed)
+        if export.get("source") == "hoyolab":
+            plan["lab_rules"] = LAB_RULES
         plan["exported_at"], plan["complete"] = export.get("exported_at"), bool(export.get("complete"))
         from bot.hoyolab import summary
         plan["panel"] = {cid:summary(h) for cid,h in heroes.items() if h.get("source")=="hoyolab" or h.get("eidolon") is not None}

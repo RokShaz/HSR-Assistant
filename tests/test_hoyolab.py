@@ -256,3 +256,27 @@ class EquipmentReviewTests(unittest.TestCase):
         self.assertTrue(any("缺光錐" in s for t in plan["teams"]["moc"] for s in t["issues"]))
         planner=P.Planner(self.guide,P.load_roster(self.guide,{"characters":heroes})[0])
         self.assertGreater(planner.value("1310",["8005","1301"]),planner.value("1310",["1306","1301"]))
+
+    def test_upgrade_active_snapshot(self):
+        from core import save_json, LAB_RULES
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            save_json(root/"data/guide.json",self.guide)
+            e=Base(root)
+            data=sample()
+            import_data(e,dict(snapshot=data,confirm=data["uid"]))
+            before=e.lab["exported_at"]
+            legacy={"ready":{"moc":True},"exported_at":before}
+            save_json(e.user/"plan.json",legacy)
+            upgraded=Base(root)
+            self.assertEqual(upgraded.plan["lab_rules"],LAB_RULES)
+            self.assertEqual(upgraded.plan["exported_at"],before)
+            self.assertFalse(upgraded.plan["ready"]["moc"])
+            self.assertEqual(upgraded.lab,e.lab)
+            self.assertEqual(upgraded.state["lab_uid"],data["uid"])
+            self.assertEqual(Base(root).plan,upgraded.plan)
+            save_json(e.user/"plan.json",legacy)
+            save_json(e.user/"hoyolab"/(data["uid"]+".json"),dict(e.lab,exported_at="2020-01-01T00:00:00+00:00"))
+            expired=Base(root)
+            self.assertIsNone(expired.plan)
+            self.assertIn("重新讀取",expired.startup_notice)
