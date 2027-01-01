@@ -51,13 +51,17 @@ def assemble(dest, cache):
     from build_dashboard import build
     shutil.copyfile(dest / "app/web/express.png", dest / "mfa/express.png")
     build(dest)
+    subprocess.run(["dotnet", "publish", str(dest / "desktop/hoyolab/Lab.csproj"),
+                    "-c", "Release", "-o", str(dest / "desktop/lab")], check=True)
+    for folder in ("bin", "obj"):
+        shutil.rmtree(dest / "desktop/hoyolab" / folder, ignore_errors=True)
     runtime = dest / "runtime"
     (runtime / "python313._pth").write_text("python313.zip\n.\nLib/site-packages\n../app\nimport site\n", "ascii")
     subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:", "--no-compile",
                     "--platform", "win_amd64", "--python-version", "3.13", "--implementation", "cp",
                     "--abi", "cp313", "--target", str(runtime / "Lib/site-packages"),
                     "-r", str(ROOT / "desktop/requirements.txt")], check=True)
-    for name in ("mfa/MFAAvalonia.dll", "mfa/express.png", "mfa/MFAAvalonia.exe", "mfa/interface.json", "mfa/resource/dispatch.py",
+    for name in ("desktop/lab/HSR-Lab.exe", "desktop/lab/bridge/read.js", "mfa/MFAAvalonia.dll", "mfa/express.png", "mfa/MFAAvalonia.exe", "mfa/interface.json", "mfa/resource/dispatch.py",
                  "mfa/runtimes/win-x64/native/MaaFramework.dll", "dotnet/dotnet.exe",
                  "runtime/pythonw.exe", "app/desktop_main.py", "mfa/config/config.template.json", "start.bat"):
         if not (dest / name).is_file():

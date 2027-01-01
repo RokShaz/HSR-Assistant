@@ -3,6 +3,7 @@
 輸出和三月七匯出的角色面板同一個格式，規劃器不用分是電腦還是手機讀的。
 行跡節點的排列參考三月七小助手（GPL-3.0）公開的位置表。
 """
+from concurrent.futures import ThreadPoolExecutor
 import itertools
 import re
 import time
@@ -14,7 +15,7 @@ from . import clock
 from . import words as W
 from .body import Stuck
 from .grow import PIECE, Grow
-from .strip import Away, Strip, alike, named, on_panel
+from .strip import TABS, Away, Strip, alike, named, on_panel
 from .who import Who
 from .words import count, fold, near
 
@@ -56,6 +57,17 @@ MOST = {("hp", False): 254, ("atk", False): 127, ("def", False): 127, ("spd", Fa
 STAGES = ((W.TAB_INFO, "等級", "level"), (W.TAB_CONE, "光錐", "cone"), (W.TAB_TRACE, "行跡", "trace"))
 
 
+def rank_text(view):
+    """只收明示解鎖數量的文字，節點動畫、單個星魂說明與材料數量都不算。"""
+    ranks = set()
+    for t in view.texts:
+        x = re.sub(r"\s+","",t.text)
+        m = re.fullmatch(r"(?:已解鎖星魂|已解锁星魂|星魂已解鎖|星魂已解锁|星魂)[:：]?([0-6])[/／]6",x)
+        if m and t.score >= .9:
+            ranks.add(int(m[1]))
+    return ranks.pop() if len(ranks)==1 else None
+
+
 class Census:
     def __init__(self, body, guide):
         self.body, self.run, self.guide = body, body.run, guide
@@ -65,6 +77,8 @@ class Census:
         self.wrong, self.checked = defaultdict(set), set()              # 第幾個頭像已經確定不是誰；哪些重新確認過
         self.cones = [(c, {fold(c["tw"]), fold(c["cn"])} - {""}) for c in guide["cones"].values()]
         self.sets = [(r["cn"], {fold(r["tw"]), fold(r["cn"])} - {""}) for r in guide["relics"].values()]
+        self.rank_enabled = False
+        self.worker = None
         self.heroes, self.lost = {}, []
         self.got = {"level": set(), "cone": set(), "trace": set()}      # 哪些人的哪一頁確定讀到了
         self.page, self.title, self.before = W.TAB_INFO, "等級", {}      # 現在在讀哪個分頁、上一個人讀到什麼
@@ -170,6 +184,8 @@ class Census:
         return strip.steady(view) and (path is None or (other or now) == key or sure < 1 and alike(now, name) >= .5)
 
     def _doubt(self, key):
+        if self.page is TABS[4]:
+            self.heroes.get(key,{}).pop("eidolon",None)
         """這個人之前讀的可能是別人的，這一頁要重讀。"""
         for title, words in ((k, w) for w, _, k in STAGES):
             if words is self.page:
@@ -263,6 +279,14 @@ class Census:
     def read(self, relics=(), keep=lambda export: None):
         """讀全部角色。relics 是還要細讀遺器的角色編號。回傳三月七的匯出格式。
         每讀完一頁（或中途停下來）都會把目前讀到的交給 keep，才不會白讀。"""
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="roster") as worker:
+            self.worker = worker
+            try:
+                return self._scan(relics,keep)
+            finally:
+                self.worker = None
+
+    def _scan(self, relics, keep):
         self.grow.open()
         for words, title, key in STAGES:
             if key in self.full:
@@ -287,6 +311,12 @@ class Census:
                 keep(self.export())
             self.run.say(f"{title}讀完，看到 {len(seen)} 名")
         self._again()
+        if self.rank_enabled and self.heroes and self.grow.tab(TABS[4], must=False) is not None:
+            self.page, self.title = TABS[4], "星魂"
+            self.each(self._rank, only=set(self.heroes))
+            missing = sum("eidolon" not in h for h in self.heroes.values())
+            if missing:
+                self.run.say(f"{missing} 名星魂未顯示穩定數字，請在 HoYoLAB 核對")
         self.run.say(f"讀到 {len(self.got['level'])} 名角色" + ("（" + "、".join(self.lent.values()) + "是遊戲借的協助角色，不算）" if self.lent else ""))
         keep(self.export())
         if relics:
@@ -429,17 +459,26 @@ class Census:
     def _right(self, view):
         return view.read((view.w * .55, view.h * .08, view.w, view.h * .95))
 
+    def _rank(self, cid, name, view):
+        rank = rank_text(view)
+        if rank is not None and rank == rank_text(self.body.look(.35)):
+            self.heroes[cid]["eidolon"] = rank
+
     def _level(self, cid, name, view):
         hero = self._hero(cid, name)
         if hero is None:
             return
         found = None
         for attempt in range(4):
+            # 僅預讀這一幀，不在背景操作裝置。身分未通過的結果直接丟棄。
+            pending = self.worker.submit(self._quick_level,view) if self.worker and view.layout.name=="touch" else None
             other, sure = self.who.match(*on_panel(view), self.wrong.get(self.strip.at, ()))       # 已經知道這個位置不是誰的，看到那個名字也不算
             if other in (None, cid) or sure < 1:             # 右邊也換成這個人了才讀，免得記成上一位的；一直沒換過來就等一下再補讀
-                found = self._quick_level(view) or self._find_level(view, self._right(view))
+                found = (pending.result() if pending else self._quick_level(view)) or self._find_level(view, self._right(view))
                 if found:
                     break
+            if pending:
+                pending.cancel()
             view = self.body.look(.35)
         if found:
             hero["level"], hero["max_level"] = found

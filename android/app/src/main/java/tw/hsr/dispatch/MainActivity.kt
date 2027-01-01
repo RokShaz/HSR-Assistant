@@ -21,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var hint: TextView
     private var web: WebView? = null
     private var address: String? = null
+    private var lab: LabWindow? = null
     private var visible = false
     private val lost = ArrayDeque<Long>()      // 網頁最近幾次被系統收掉的時間
 
@@ -60,11 +61,12 @@ class MainActivity : Activity() {
     /** 切到遊戲後就把網頁收起來，把記憶體留給遊戲；執行中的工作在別的地方跑，不受影響。 */
     override fun onStop() {
         visible = false
-        close()
+        if (lab == null) close()
         super.onStop()
     }
 
     override fun onDestroy() {
+        lab?.dismiss()
         close()
         super.onDestroy()
     }
@@ -89,6 +91,22 @@ class MainActivity : Activity() {
             visibility = View.INVISIBLE
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (request.isForMainFrame && request.url.path == "/open-hoyolab" &&
+                        request.url.host == "127.0.0.1" && request.url.port == Uri.parse(page).port) {
+                        if (lab == null) {
+                            lab = LabWindow(this@MainActivity) { result ->
+                                val origin = Uri.parse(view.url ?: "")
+                                if (view === web && origin.host == "127.0.0.1" && origin.port == Uri.parse(page).port) {
+                                    view.evaluateJavascript("window.labPreview(JSON.parse(" +
+                                        org.json.JSONObject.quote(result) + "))", null)
+                                }
+                            }.also { dialog ->
+                                dialog.setOnDismissListener { lab = null }
+                                dialog.show()
+                            }
+                        }
+                        return true
+                    }
                     if (request.url.host == "127.0.0.1") return false
                     if (request.url.scheme == "https") startActivity(Intent(Intent.ACTION_VIEW, request.url))
                     return true

@@ -31,7 +31,7 @@ def camera(button=True, icon=True, at=(1356, 359)):
         image[y:y + 31, x:x + 40] = (part + (150 - part) * mask[..., None]).astype(np.uint8)
     lay = Touch(1560)
     lay.left = lay.right, lay.sure = 64, True
-    return View(image, lay, None)
+    return View(image, lay, Mock(**{"read.return_value": []}))
 
 
 class Shutter(unittest.TestCase):
@@ -66,6 +66,30 @@ class TakingPhotos(unittest.TestCase):
         self.page, self.world = camera(), Mock(map=object(), shutter=None)
         self.shot = screen(("編輯", 620, 640), ("儲存", 940, 640))
         q.body.until.return_value = self.shot
+
+    def test_keep_the_target_in_frame_after_a_missed_shot(self):
+        for label in ("發現目標對象", "发现目标对象"):
+            self.q.shots = 1
+            self.page.texts = [Text(label, 600, 70, 940, 110)]
+            self.q._photo(self.page)
+            self.q.body.hands.turn.assert_not_called()
+        self.assertEqual(self.q.body.tap.call_count, 2)
+
+    def test_negative_photo_hint_still_turns(self):
+        self.q.shots = 1
+        self.page.texts = [Text("未發現目標對象", 600, 70, 940, 110)]
+        self.q._photo(self.page)
+        self.q.body.hands.turn.assert_called_once()
+
+    def test_delayed_travel_stops_after_two_taps(self):
+        q = self.q
+        page = Mock(**{"has.return_value": False})
+        q.body.look.return_value = page
+        q.respond.step = Mock(side_effect=["page"] * 3 + [None])
+        q._aim, q._shut = Mock(), Mock()
+        q._travel(10)
+        self.assertEqual(q.body.tap.call_count, 2)
+        q._shut.assert_called_once_with(page)
 
     def test_one_shot_then_close_the_picture(self):
         self.assertTrue(self.q._photo(self.page))
@@ -1104,3 +1128,25 @@ class WhichFloor(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class OldDaysRoute(unittest.TestCase):
+    def setUp(self):
+        q = self.q = Quests(Mock())
+        q.title, q.name = "尋人記・舊日重現", "尋人記・冷暖歲月"
+        q.goal, q.place, q.meters = "尋找尤利安", "磐岩鎮", 28
+
+    def test_container(self):
+        self.assertIn("藍色貨櫃", self.q._route_note())
+        self.q.meters = 64
+        self.assertFalse(self.q._route_note())
+
+    def test_after_battle(self):
+        for goal in ("瞭解被忘卻的往事", "了解被忘却的往事"):
+            self.q.goal = goal
+            self.assertIn("戰後", self.q._route_note())
+            self.assertNotIn("貨櫃", self.q._route_note())
+
+    def test_uncertain_or_wrong_location(self):
+        for key, val in (("place", "行政區"), ("pending", ["重讀", 5]), ("blank", 0), ("title", "冒險鼴鼠隊")):
+            with patch.object(self.q, key, val):
+                self.assertFalse(self.q._route_note())

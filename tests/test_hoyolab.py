@@ -1,0 +1,140 @@
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import Mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+from bot.hoyolab import parse, import_data, pieces
+from core import Problem, Base
+import planner as P
+
+
+def sample():
+    panel = ("黃泉 60級 光錐 淵環 60級 疊影1階 行跡 4 6 6 6 角色屬性 "
+             "生命值 1100 +501 1602 攻擊力 700 +250 950 防禦力 450 450 速度 101 101 "
+             "暴擊率 5.2% 暴擊傷害 55.4% 遺器屬性 頭部 +15 生命值 705 速度 2 6 暴擊率 2.9% "
+             "手部 攻擊力 22 暫未裝備遺器 暫未裝備遺器 暫未裝備遺器 暫未裝備遺器")
+    return dict(format="hsr-lab-1",uid="800000001",count=1,at=datetime.now(timezone.utc).isoformat(),
+                notes=["210/300","每日實訓","50/500"],rows=[dict(rank=1,panel=panel.split())])
+
+
+class RecordTests(unittest.TestCase):
+    def setUp(self):
+        self.guide=dict(characters={"1308":dict(cn="黄泉",tw="黃泉",path="虚无")},
+                        cones={"1":dict(cn="渊环",tw="淵環",path="虚无",rarity=3)})
+        self.data=sample()
+
+    def test_visible_fields(self):
+        result=parse(self.guide,self.data,{})
+        hero=result["characters"][0]
+        self.assertEqual(P.identify(self.guide,hero),"1308")
+        self.assertEqual(hero["stats"],[1602,950,450,101,5.2,55.4])
+        self.assertEqual(hero["eidolon"],1)
+        self.assertEqual(hero["light_cone"]["superimposition"],1)
+        self.assertEqual(hero["skills"][1]["level"],6)
+        head,hands=hero["relics"]["pieces"]
+        self.assertEqual(head["sub_stats"][0]["value"],6)
+        self.assertIsNone(hands["level"])
+        self.assertEqual(result["notes"]["每日實訓"],"50/500")
+
+    def test_mismatch_is_unknown(self):
+        self.data["rows"][0]["panel"][15]="9999"
+        self.assertTrue(parse(self.guide,self.data,{})["warnings"])
+        self.assertIsNone(pieces(["遺器屬性","頭部"]))
+        self.assertEqual(pieces(["暫未裝備遺器"]),{"pieces":[]})
+
+    def test_paths_and_incomplete(self):
+        self.guide["characters"]["2"]=dict(cn="黄泉",tw="黃泉（存護）",path="存护")
+        with self.assertRaises(Problem):
+            parse(self.guide,self.data,{})
+        self.assertEqual(parse(self.guide,self.data,{"黃泉":"虛無"})["characters"][0]["path"],"虚无")
+        self.data["count"]=2
+        with self.assertRaises(Problem):
+            parse(self.guide,self.data,{})
+
+    def test_no_write_on_invalid_uid_or_stale(self):
+        engine=Mock(guide=self.guide)
+        for uid in ["800000002","../../x","800000001"]:
+            if uid==self.data["uid"]:
+                self.data["at"]="2020-01-01T00:00:00Z"
+            with self.assertRaises(Problem):
+                import_data(engine,dict(snapshot=self.data,confirm=uid))
+        engine.activate_lab.assert_not_called()
+
+
+class ScanTests(unittest.TestCase):
+    def test_no_visual_guess(self):
+        from bot.census import rank_text
+        from types import SimpleNamespace as Box
+        def read(*items):
+            return rank_text(Box(texts=[Box(text=s,score=q) for s,q in items]))
+        self.assertIsNone(read(("星魂",1),("第3星魂",1)))
+        self.assertIsNone(read(("星魂 4/6",.5)))
+        self.assertIsNone(read(("星魂 4/6",1),("星魂 5/6",1)))
+        self.assertEqual(read(("已解鎖星魂 0/6",1)),0)
+        self.assertEqual(read(("星魂 6/6",1)),6)
+
+
+class PlanTests(unittest.TestCase):
+    def test_real_planner(self):
+        from bot.hoyolab import summary
+        with open(Path(__file__).resolve().parents[1]/"data/guide.json", encoding="utf8") as f:
+            guide=json.load(f)
+        if not guide.get("cones"):
+            self.skipTest("需要完整攻略")
+        record=parse(guide,sample(),{})
+        plan=P.make_plan(guide,record,P.Domains({},{}))
+        gaps=plan["builds"]["1308"]["gaps"]
+        self.assertFalse(any("套" in g["text"] for g in gaps))
+        self.assertTrue(any("次元球" in g["text"] for g in gaps))
+        card=summary(record["characters"][0])
+        self.assertIn("手部 ?",card["slots"])
+        self.assertIn("次元球 空",card["slots"])
+        self.assertNotIn(record["uid"],json.dumps(card))
+
+
+class HintTests(unittest.TestCase):
+    def test_no_account_in_lumine(self):
+        from bot.hoyolab import advice,hint
+        guide=dict(characters={"1308":dict(cn="黄泉",tw="黃泉",path="虚无")})
+        r=sample()
+        r["characters"]=[dict(name="黄泉",level=60,seen="private",relics=dict(pieces=[]))]
+        r["exported_at"]=r["at"]
+        p=dict(queue=[dict(cid="1308")],builds={"1308":{"score":.54}})
+        msg=hint(advice(guide,r,p))
+        self.assertIn("黃泉60級缺6件",msg)
+        self.assertNotIn(r["uid"],msg)
+        self.assertNotIn("private",msg)
+        r["exported_at"]="2020-01-01T00:00:00+00:00"
+        self.assertFalse(advice(guide,r,p))
+
+
+class BridgeTests(unittest.TestCase):
+    def test_navigation(self):
+        import subprocess
+        subprocess.run(["node",str(Path(__file__).with_name("lab_reader.cjs"))],check=True,timeout=15)
+
+    def test_account_isolation_and_reload(self):
+        from core import save_json
+        with open(Path(__file__).resolve().parents[1]/"data/guide.json",encoding="utf8") as f:
+            guide=json.load(f)
+        if not guide.get("cones"):
+            self.skipTest("需要完整攻略")
+        with tempfile.TemporaryDirectory() as folder:
+            class Phone(Base):
+                kind="phone"
+            root=Path(folder)
+            save_json(root/"data"/"guide.json",guide)
+            e=Phone(root)
+            for uid in ("800000001","800000002"):
+                payload=sample()
+                payload["uid"]=uid
+                e.state["sent"]=[1]
+                import_data(e,dict(snapshot=payload,confirm=uid))
+                self.assertNotIn("sent",e.state)
+                self.assertIn("1308",e.plan["builds"])
+                self.assertEqual(Phone(root).lab["uid"],uid)
+            self.assertEqual(len(list((e.user/"hoyolab").glob("*.json"))),2)

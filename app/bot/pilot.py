@@ -29,6 +29,18 @@ TITLE = {"main": "主線", "side": "支線"}
 WAR = fold(WAR_TITLE)
 
 
+def download_progress(view):
+    """只認遊戲啟動時的已下載量，瞬時速度變化不代表進度。"""
+    text = "".join(t.text for t in view.texts).replace(" ", "").upper()
+    if not any(label in text for label in ("檔案下載中", "文件下载中", "資源下載中", "资源下载中")):
+        return None
+    match = re.search(r"(\d+(?:\.\d+)?)MB[/／](\d+(?:\.\d+)?)MB", text)
+    if match:
+        done, total = map(float, match.groups())
+        if 0 <= done <= total and total > 0:
+            return done, total
+
+
 class Pilot:
     def __init__(self, hands, reader, run, settings, guide, ledger=None, data=None):
         self.hands, self.run, self.settings, self.guide = hands, run, settings, guide
@@ -38,6 +50,9 @@ class Pilot:
         if getattr(self.helper, "lumine", False) is True and self.helper.ready and self.helper.test():
             self.helper.on = False
             run.say("Lumine 2 未就緒，這輪沿用本機流程，下次任務再連線")
+        if settings.get("role_advice") and self.helper.lumine is True:
+            from .hoyolab import hint
+            self.helper.roster_hint = hint(settings["role_advice"])
         self.respond = Responder(self.body)
         self.chores = Chores(self.body)
         self.drilled = 0          # 主線打輸後已經補強過幾次
@@ -73,11 +88,25 @@ class Pilot:
         if not hands.front() and not hands.launch():
             raise Stuck("叫不出遊戲，先自己打開星穹鐵道再開始")
         end, strange = clock.now() + minutes * 60, None
+        last, changed = None, clock.now()
+        download_limit = changed + 8 * 3600
         while clock.now() < end:
             view = body.look()
             if view.has(W.METERED):
                 self._please("遊戲要用行動網路下載東西，請你決定要不要下載", view)
                 end = clock.now() + 20 * 60
+                continue
+            progress = download_progress(view)
+            if progress and not view.has(W.TERMS, W.RETRY, W.CONFIRM, W.CANCEL):
+                now = clock.now()
+                if last is None or progress[1] != last[1] or progress[0] > last[0]:
+                    if last is None or progress[1] != last[1]:
+                        self.run.say(f"遊戲資源下載中，共 {progress[1]:g} MB，等待下載完成")
+                    last, changed = progress, now
+                if now - changed >= 180 or now >= download_limit:
+                    raise Stuck("遊戲資源下載停滯或等候逾時，請檢查下載進度與連線")
+                strange, end = None, now + minutes * 60
+                body.sleep(5)
                 continue
             kind = self.respond.step(view)
             if kind is None:
@@ -112,6 +141,7 @@ class Pilot:
         """讀全部角色。每讀完一頁、或中途停下來，都會先把讀到的交給 keep。
         note：每讀一個人就把進度交給它存起來；past：上次跑到一半 App 被關掉時存的進度，接著讀；known：上次完整讀到的，沒變的人直接沿用。"""
         self.counted = Census(self.body, self.guide)
+        self.counted.rank_enabled = bool((self.settings.get("read") or {}).get("eidolon"))
         self.counted.note = note
         self.counted.remember(known)
         if past:
@@ -392,6 +422,12 @@ class Pilot:
             self.run.say(f"編隊後重新辨識到 {len(party)} 名角色")
         if not party:
             return False
+        roles = getattr(self, "settings", {}).get("role_advice", {})
+        if roles:
+            # 只調整已辨認的隊員順序，不從戰績猜測誰已上陣。
+            party.sort(key=lambda entry: roles.get(entry[1], {}).get("score", 101))
+            if self.helper.lumine is True:
+                self.helper.roster_hint = " 已連敗，先確認生存能力與裝備，再重試。"
         self.run.say("連輸兩次，先強化目前的隊伍：" + "、".join(label for _, label in party))
         self.grow(party)
         return True

@@ -23,7 +23,7 @@ android {
         minSdk = 30          // Android 11 以上
         targetSdk = 35
         versionCode = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 30
-        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.8"
+        versionName = providers.gradleProperty("displayVersion").orNull ?: "4.9.0-beta.11"
         ndk { abiFilters += phoneOnly.split(",") }
     }
     signingConfigs {
@@ -53,6 +53,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    sourceSets.getByName("main").assets.srcDir(rootDir.resolve("../desktop/hoyolab/bridge"))
     androidResources { noCompress += listOf("onnx") }
     sourceSets.getByName("main").assets.srcDir(rootDir.resolve("payload"))
     lint { checkReleaseBuilds = false }

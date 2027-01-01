@@ -60,6 +60,7 @@ def plan_view(engine):
     in_team = {cid for pair in plan["teams"].values() for team in pair for cid in team["members"]}
     carries = {team["carry"] for pair in plan["teams"].values() for team in pair}
     cards = []
+    panel = plan.get("panel", {})
     for item in plan["queue"]:
         cid = item["cid"]
         if cid not in chars:
@@ -69,7 +70,7 @@ def plan_view(engine):
             "id": cid, "name": c["tw"], "element": P.ELEMENT_TW[c["element"]], "path": P.PATH_TW[c["path"]],
             "rarity": c["rarity"], "role": _role(planner.role(cid), cid in carries or planner.is_carry(cid) and cid not in in_team),
             "score": round(build["score"] * 100), "reason": REASON[item["reason"]], "level": build["level"],
-            "gaps": [g["text"] for g in build["gaps"]],
+            "gaps": [g["text"] for g in build["gaps"]], "panel": panel.get(cid),
             "sets": _sets(guide, c["relics"][:3] or c["relics_alt"][:3]), "generic": c["generic"],
             "planars": names_of(guide, c["planars"][:3] or c["planars_alt"][:3]),
             "mains": [{"slot": SLOT[s], "stats": "／".join(P.STAT_TW[x] for x in c["main"][s][:3])}

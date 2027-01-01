@@ -435,8 +435,13 @@ class Strip:
         body, pulls = self.body, Counter()
         tries = self.tries = Counter()
         place = self._locate(body.view, learn=True) or self._found()
+        # 已經知道目標在清單哪裡時，從目前最接近的一端讀，下一頁即可反向走。
+        reverse = False
+        if only:
+            reverse = abs(place.y(max(only)) - 350 * body.layout.unit) < abs(place.y(min(only)) - 350 * body.layout.unit)
         while True:
-            todo = next((n for n in (sorted(only) if only is not None else range(len(self.faces))) if n not in self.done), None)
+            order = sorted(only, reverse=reverse) if only is not None else range(len(self.faces))
+            todo = next((n for n in order if n not in self.done), None)
             if todo is None:
                 place = None if only is not None else self._further(place)
                 if place is None:

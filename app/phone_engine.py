@@ -49,7 +49,7 @@ class PhoneEngine(Base):
         self.bridge = bridge
         self.tables = load_json(self.root / "data" / "domains.json", {"drops": {}, "names": {}, "tw": {}})
         self.tw = {cn: tw for table in self.tables["tw"].values() for cn, tw in table.items()}
-        self.roster = load_json(self.user / "characters.json", None)
+        self.roster = self.lab or load_json(self.user / "characters.json", None)
         self.made_hands, self.reader = hands, reader
         self.run = None
         self._marker_lock = threading.Lock()
@@ -156,10 +156,15 @@ class PhoneEngine(Base):
     def _catch_up(self):
         """上次讀到一半 App 就被關掉的話，角色已經存好、隊伍卻還是舊的：照存好的重新排，畫面才會是最新的。"""
         stamp = lambda name: (self.user / name).stat().st_mtime if (self.user / name).exists() else 0
-        if self.has_roster() and not self.busy() and stamp("characters.json") > stamp("plan.json") + 1:
+        if not self.lab and self.has_roster() and not self.busy() and stamp("characters.json") > stamp("plan.json") + 1:
             self.replan()
 
     def _keep(self, roster):
+        if self.lab and roster.get("uid") == self.lab["uid"]:
+            self.lab = self.roster = {**roster, "source":"hoyolab"}
+            save_json(self.user/"hoyolab"/(self.lab["uid"]+".json"), self.lab)
+            return
+        self.use_scan()
         self.roster = roster
         save_json(self.user / "characters.json", roster)
 
@@ -192,7 +197,9 @@ class PhoneEngine(Base):
             return job.stopping
 
         self.run = Run(say, stopped, wait, self.user / "diary.txt", self.user / "lapse")
-        return Pilot(hands, self._reader(), self.run, self.settings, self.guide, Ledger(self.user / "jade.json"), self.root / "data")
+        from bot.hoyolab import advice
+        settings = {**self.settings, "role_advice":advice(self.guide,self.lab,self.plan)}
+        return Pilot(hands, self._reader(), self.run, settings, self.guide, Ledger(self.user / "jade.json"), self.root / "data")
 
     def _guard(self, job, work, *about):
         """執行一段；卡住時留下紀錄檔，把原因改成看得懂的錯誤。"""
@@ -474,11 +481,11 @@ class PhoneEngine(Base):
 
     def _read(self, job, pilot, index):
         job.step(index)
-        last, kept = self.roster, []
+        last, kept = None if self.lab else self.roster, []
 
         def keep(roster):
             """讀到一半也先存起來，中途停下來才不會白讀。"""
-            if roster["characters"]:
+            if not self.lab and roster["characters"]:
                 kept.append(len(roster["characters"]))
                 self._keep(self._blend(roster, last))
 
@@ -499,6 +506,8 @@ class PhoneEngine(Base):
             raise
         if not roster["characters"]:
             raise Problem("一個角色都沒讀到，紀錄傳給我看看是哪裡不一樣")
+        if self.lab and not roster.get("done"):
+            raise Problem("遊戲畫面未讀完，保留原有 HoYoLAB 戰績")
         self._keep(self._blend(roster, last))
 
     @staticmethod

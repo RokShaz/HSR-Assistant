@@ -192,6 +192,7 @@ def _relics(guide, cid, hero, subs):
     sets = {norm(v["cn"]): i for i, v in guide["relics"].items()}
     outer_sets, planar_sets = relic_sets(guide, cid)
     pieces = {p.get("slot"): p for p in (hero.get("relics") or {}).get("pieces", ())}
+    unknown_sets = any(not p.get("set") for p in pieces.values())
     wrong, low, empty, weak = [], [], [], []
     for slot in OUTER + PLANAR:
         piece = pieces.get(slot)
@@ -203,12 +204,14 @@ def _relics(guide, cid, hero, subs):
         main = piece.get("main_stat") or {}
         stat = KEY_STAT.get((main.get("stat"), bool(main.get("percent"))))
         fits = slot not in SLOT_MAIN or not accepted or stat in accepted
-        level = min(piece.get("level") or 0, 15)
+        level = min(piece["level"], 15) if piece.get("level") is not None else None
         quality = piece_quality(piece, subs)
-        slots[slot] = {"score": .35 * level / 15 + (.35 if fits else 0) + .30 * min(1, quality / 5),
+        slots[slot] = {"score": .35 * (level / 15 if level is not None else .5) + (.35 if fits else 0) + .30 * min(1, quality / 5),
                        "set": sets.get(norm(piece.get("set"))), "fits": fits}
         if not fits:
             wrong.append(f"{SLOT_TW[slot]}要{'／'.join(STAT_TW[s] for s in accepted[:3])}")
+        elif level is None:
+            continue
         elif level < 15:
             low.append(SLOT_TW[slot])
         elif quality < 2.5:
@@ -218,13 +221,15 @@ def _relics(guide, cid, hero, subs):
     two = any(worn.count(i) >= 2 for combo in outer_sets for i in combo)
     planar = any([slots[s]["set"] for s in PLANAR].count(i) == 2 for i in planar_sets)
     factor = (1 if four else .88 if two else .78) * (1 if planar else .93)
+    if unknown_sets:
+        factor = 1.0
     if empty:
         gaps.append({"kind": "relic", "text": "缺遺器：" + "、".join(empty), "size": len(empty) / 6})
     if wrong:
         gaps.append({"kind": "relic", "text": "主詞條不對：" + "；".join(wrong), "size": .35 + len(wrong) / 8})
-    if not four and len(empty) < 4:
+    if not unknown_sets and not four and len(empty) < 4:
         gaps.append({"kind": "relic", "text": "四件套沒湊齊", "size": .3})
-    if not planar and len(empty) < 6:
+    if not unknown_sets and not planar and len(empty) < 6:
         gaps.append({"kind": "planar", "text": "位面套裝沒湊齊", "size": .18})
     if low:
         gaps.append({"kind": "relic", "text": "遺器沒滿 +15：" + "、".join(low), "size": .1 + len(low) / 12})

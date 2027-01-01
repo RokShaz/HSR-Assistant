@@ -305,6 +305,7 @@ dialog code{display:block;overflow-wrap:anywhere;font-size:.875rem;color:var(--s
   <section class="page" id="build" aria-label="養成"></section>
   <section class="page" id="setup" aria-label="設定"></section>
 </main>
+<dialog id="lab-box" aria-label="套用戰績"></dialog>
 <dialog id="phone-box" aria-labelledby="phone-title"></dialog>
 <dialog id="history-box" aria-labelledby="history-title">
   <header><h2 id="history-title">最近紀錄</h2><button class="link" data-act="close-history">關閉</button></header>
@@ -415,7 +416,7 @@ const virtual = () => onPhone() && S?.env.screen === "active";
 function screenPanel(){
   const state=S.env.screen, live=virtual(), closed=state==="lost";
   const labels={
-    offline:"尚未連接。請先在 Shizuku 以 ADB 方式啟動服務，再回到這裡。",
+    offline:"尚未連接，任務尚未開始。請先在 Shizuku 以 ADB 方式啟動服務，再回到這裡。若雲手機在開啟無線偵錯後斷線，請先重連並核對開關，不要連續重試。確認串流穩定、服務執行中再授權。",
     adb:"僅支援 ADB 模式，請改用無線偵錯啟動 Shizuku。",
     old:"需要 Shizuku 13 或以上版本。",
     permission:"服務已連線。授權後，本 App 可使用 ADB 層級的權限來建立螢幕與啟動遊戲。只授權你信任的版本。",
@@ -462,7 +463,7 @@ function dashboard(v){
     +metric("完成步驟",done+" / "+steps.length,"#638ad8",done/Math.max(1,steps.length))
     +metric(onPhone()?"執行方式":"三月七助手",onPhone()?(virtual()?"虛擬螢幕":S.env.screen==="lost"?"已中斷":"Shizuku"):ready?"已就緒":"待確認","#9479cf",ready?1:0)
     +metric("每日排程",S.settings.schedule||"未啟用","#25a886",S.settings.schedule?1:0));
-  put("quick",'<button class="btn" data-act="jump-single">單項執行</button>'+(onPhone()?'<button class="btn" data-act="history">執行紀錄</button>':'<button class="btn" data-go="setup">詳細設定</button>'));
+  put("quick",(S.local || onPhone()?'<button class="btn" data-act="lab">HoYoLAB 戰績</button>':'')+'<button class="btn" data-act="jump-single">單項執行</button>'+(onPhone()?'<button class="btn" data-act="history">執行紀錄</button>':'<button class="btn" data-go="setup">詳細設定</button>'));
   $("#quick").hidden = offline || !!busy();
 }
 function drawSign() {
@@ -545,7 +546,12 @@ function drawMore() {
   ${act("nonmain", "支線與續聞", "只選冒險任務、同行任務、開拓續聞。辨認不出任務時會停下重選。")}
   ${act("grow", "強化角色", plan ? `照養成順序升等級、光錐、行跡，再套用遊戲推薦的遺器` : "要先讀取角色，才知道先養誰", plan ? own : "disabled")}</ul></section>
   <section id="single-panel"><h3>單項執行</h3><div class="row" style="margin-top:.5rem"><select class="grow" id="single" data-f="single" aria-label="玩法">${S.tasks.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select><button class="btn" data-act="single" ${off}>開始</button></div></section>
-  <section><h3>角色資料</h3><p class="tip" style="margin:.25rem 0 .75rem">${plan && plan.exported_at ? `上次讀取：${esc(plan.exported_at)}，共 ${plan.cards.length} 名。` : plan && plan.half ? `上次讀到一半就停了，先存了 ${plan.cards.length} 名。` : "還沒讀取過。"}${plan && plan.half ? "再讀一次會從頭讀完，讀的時候先不要碰螢幕。" : "抽到新角色或換了遺器之後再讀一次。"}</p><button class="btn" data-act="start" data-v="export" ${off}>讀取角色</button></section>
+  ${S.local || onPhone() ? `<section><h3>HoYoLAB · 官方戰績</h3>
+  <p class="tip">在官方頁面登入，直接查看角色。切到繁體中文完整面板，回到總覽按「讀取」即可規劃。只在本機保存戰績。</p>
+  ${S.lab ? `<p>UID 尾碼 ${esc(S.lab.suffix)} · ${S.lab.count} 名角色</p><p>${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）</p>
+  ${S.lab.warnings.length?`<details><summary>待核對 ${S.lab.warnings.length} 項</summary>${S.lab.warnings.map(esc).join("、")}</details>`:""}` : ""}
+  <button class="btn" data-act="lab">登入與查看戰績</button></section>` : ""}
+  <section><h3>遊戲畫面補讀</h3><p class="tip" style="margin:.25rem 0 .75rem">${plan && plan.exported_at ? `上次讀取：${esc(plan.exported_at)}，共 ${plan.cards.length} 名。` : plan && plan.half ? `上次讀到一半就停了，先存了 ${plan.cards.length} 名。` : "還沒讀取過。"}${plan && plan.half ? "再讀一次會從頭讀完，讀的時候先不要碰螢幕。" : "抽到新角色或換了遺器之後再讀一次。"}</p><button class="btn" data-act="start" data-v="export" ${off}>從遊戲重新讀取</button></section>
   ${onPhone() ? '<section class="row"><h3 class="grow">最近紀錄</h3><button class="btn" data-act="history">查看與分享</button></section>' : ""}
   <details data-k="log"><summary>執行紀錄</summary><div class="log" id="log"></div></details>`);
   const log = $("#log"); const text = S.log.lines.join("\n") || "還沒有紀錄。";
@@ -609,6 +615,7 @@ function card(c) {
   const brief = c.gaps.length ? c.gaps[0] + (c.gaps.length > 1 ? `，還有 ${c.gaps.length - 1} 項` : "") : "沒有明顯缺口";
   return `<details class="hero" data-k="h${c.id}"><summary>${face(c)}<span><b>${esc(c.name)}</b><small>${esc(brief)}</small></span><span class="num" aria-label="練度">${c.score}</span></summary><div class="body">
   ${c.gaps.length ? `<ul class="todo">${c.gaps.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : ""}
+  ${c.panel ? `<p class="tip">${c.level} 級 · 星魂 ${esc(c.panel.rank ?? "待確認")} · ${esc(c.panel.cone)}<br>${esc(c.panel.traces)}<br>${esc(c.panel.stats)}<br>${esc(c.panel.slots)}</p>` : ""}
   <dl>${d("定位", `${esc(c.path)}，${esc(c.element)}，${esc(c.role)}`)}${d("遺器", c.sets.map(esc).join("<br>") + (c.generic ? "<br>這位沒有專屬推薦，穿通用輔助套就好" : ""))}${d("位面", c.planars.map(esc).join("<br>"))}${d("主詞條", c.mains.map(m => `${esc(m.slot)}：${esc(m.stats)}`).join("<br>"))}${d("副詞條", c.subs.map(esc).join("，再來是"))}${d("光錐", c.cones.map(esc).join("、") + (c.cones4.length ? `<br>沒有的話用四星：${c.cones4.map(esc).join("、")}` : ""))}</dl>
   ${c.skins.length ? `<div class="row"><label for="skin${c.id}">遊戲裡穿的造型</label><select id="skin${c.id}" data-skin="${c.id}" data-f="skin${c.id}"><option value="">原本的</option>${c.skins.map(k => `<option value="${esc(k.key)}" ${S.settings.skins[c.id] === k.key ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></div>` : ""}
   <div class="row"><button class="btn" data-act="pin" data-v="${c.id}" aria-pressed="${pin}">${pin ? "取消優先" : "優先養"}</button><button class="btn" data-act="ban" data-v="${c.id}" aria-pressed="${ban}">${ban ? "恢復使用" : "不要用這位"}</button></div></div></details>`;
@@ -617,6 +624,7 @@ function drawBuild() {
   if (!S) return;
   if (!plan) { put("build", blank("還沒有養成建議", "讀取角色之後，這裡會列出先養誰、缺什麼、遺器和光錐怎麼配，並排好體力要刷哪裡。")); return; }
   const f = plan.farm; let h = `<h2>體力刷這些</h2>`;
+  if(S.lab) h+=`<p class="tip">HoYoLAB · ${esc(plan.exported_at)} · ${Object.entries(S.lab.notes).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")}（匯入時）<br>套裝名稱與未顯示的強化等級待遊戲核對。展開角色可查看光錐、面板與缺件。</p>`;
   if (S.settings.farm === "target" && !onPhone()) h += `<p class="lead">照你在遊戲裡設的培養目標刷。建議把目標設成：${esc(plan.cards[0] ? plan.cards[0].name : "")}</p>`;
   else h += `<p class="lead">由上往下刷，次數是估計值。素材刷完，剩下的體力${onPhone() ? "輪流刷遺器和飾品，有沉浸器就先拿來刷飾品" : "都拿去刷遺器"}。</p>`;
   h += `<ul class="farm">`;
@@ -646,7 +654,7 @@ function drawSetup() {
   <h3 style="margin-top:1.2rem">編輯任務</h3><section class="set" style="margin-top:.5rem">${MODES.filter(m => !phone || !m[3]).map(([k, n, t, , p]) => sw("modes." + k, n, phone && p || t, s.modes[k])).join("")}</section>
   ${part(phone ? "活動、寶箱、鋤大地和貨幣戰爭" : "活動和寶箱", `<div class="field"><label class="name" for="evmin">活動一次最多玩多久</label><select id="evmin" data-set="jade.event_minutes" data-f="evmin">${spans(s.jade.event_minutes, [30,60,120,240,480])}</select><label class="name" for="chmin">寶箱一次最多跑多久</label><select id="chmin" data-set="jade.chest_minutes" data-f="chmin">${spans(s.jade.chest_minutes, [30,60,120,240])}</select>${phone ? `<label class="name" for="fimin">鋤大地一次最多跑多久</label><select id="fimin" data-set="jade.fight_minutes" data-f="fimin">${spans(s.jade.fight_minutes, [30,60,120,240])}</select><label class="name" for="warmin">貨幣戰爭一次最多打多久</label><select id="warmin" data-set="jade.war_minutes" data-f="warmin">${spans(s.jade.war_minutes, [30,60,90,120,240])}</select>` : ""}</div>${sw("jade.deep", "小道具標不出來的寶箱也找", "普通戰利品開完後，再把整區走一遍找豐厚和貴重的，比較花時間", s.jade.deep)}${sw("jade.long", "也試長期玩法", phone ? "模擬宇宙、差分宇宙。要有 AI，很花時間和費用，成功率不高" : "模擬宇宙這類。要有 AI，很花時間和費用；差分宇宙和貨幣戰爭本來就由三月七打", s.jade.long)}`)}
   ${part("主線和支線", sw("story.skip", "跳過劇情", "開啟時通常用遊戲預設的選擇。「支線與續聞」讀到分支警告時會停下來。關掉時逐句前進，仍會自動選對話。", s.story.skip))}
-  ${phone ? part("讀取角色", sw("read.relics", "每個人的遺器都細讀", "關掉的話只細讀隊伍會用到的人，其他人會跳過，比較快", s.read.relics) + sw("read.quick", "只重讀有變的人", "等級、數值和光錐都跟上次一樣的人，直接沿用上次的資料。覺得資料不對時關掉，會整個重讀", s.read.quick)) : ""}
+  ${phone ? part("讀取角色", sw("read.relics", "每個人的遺器都細讀", "關掉的話只細讀隊伍會用到的人，其他人會跳過，比較快", s.read.relics) + sw("read.quick", "只重讀有變的人", "等級、數值和光錐都跟上次一樣的人，直接沿用上次的資料。覺得資料不對時關掉，會整個重讀", s.read.quick) + sw("read.eidolon", "額外核對星魂", "從遊戲補讀時核對兩次解鎖數字。只有圖示時保留未知，建議從 HoYoLAB 讀取。", s.read.eidolon)) : ""}
   ${part("強化角色", `<div class="field"><div class="row"><select class="grow" data-set="grow.scope" data-f="scope" aria-label="要強化誰"><option value="team" ${s.grow.scope === "team" ? "selected" : ""}>只養隊伍裡的和設成優先的</option><option value="all" ${s.grow.scope === "all" ? "selected" : ""}>照順序養所有角色</option></select></div></div>${GROW.map(([k, n, t]) => sw("grow." + k, n, t, s.grow[k])).join("")}`)}
   ${phone || here ? part("請 AI 看畫面", `<p>啟用後，卡關或小遊戲會傳送遊戲截圖給選定的服務。雲端 API 可能收費。已辨識的機關保留本機處理。</p><button type="button" class="btn" data-act="lumine">填入 Lumine 2 設定</button><p>需另啟專用模型服務。手機請先在電腦執行 adb reverse tcp:8000 tcp:8000。PC 預設啟用，手機請儲存後開啟下方開關。每個新目標會重設模型記憶。</p>${sw("ai.on", "卡關與小遊戲請 AI 協助", aiConfigured(ai) ? "" : "請先設定服務", ai.on)}<div class="field"><label class="name" for="aikey">API 金鑰</label><input type="password" id="aikey" data-ai="key" data-f="aikey" autocomplete="off" placeholder="${ai.has_key ? "已經存好，要換再填" : "只存在這" + (phone ? "支手機" : "台電腦")}"><small style="margin-top:.35rem">Lumine 2 不用金鑰，原有金鑰不會傳給它。Claude 的訂閱和 API 分開計費。</small><label class="name" for="aimodel">模型</label><input type="text" id="aimodel" data-ai="model" data-f="aimodel" value="${esc(ai.model)}" autocomplete="off"><label class="name" for="aiurl">網址</label><input type="url" id="aiurl" data-ai="url" data-f="aiurl" value="${esc(ai.url)}" placeholder="用 Claude 就留空；其他家填 OpenAI 相容的網址" autocomplete="off"><label class="name" for="ailimit">跑一次最多問幾次</label><select id="ailimit" data-set="ai.limit" data-f="ailimit">${[...new Set([100,200,400,800,1600,ai.limit])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === ai.limit ? "selected" : ""}>${n} 次</option>`).join("")}</select><small style="margin-top:.35rem">每次傳送一張圖。Lumine 2 使用本機連接埠，測試只檢查服務狀態。</small><div class="row"><button class="btn" data-act="ai">儲存</button>${aiConfigured(ai) ? `<button class="btn" data-act="tryai">測試</button>` : ""}${ai.has_key ? `<button class="btn" data-act="noai">刪掉金鑰</button>` : ""}</div><small id="aisay" role="status" style="margin-top:.5rem"></small></div>`) : ""}
   ${part("每天自動發車", `<div class="field"><small>${phone ? "須保持調度台、Shizuku 和虛擬螢幕運作，且遊戲可見。倒數期間可在總覽按停止，未連線時略過本次排程。" : "電腦要開著、不能鎖定螢幕，調度台的視窗也要開著。"}</small><div class="row"><input type="time" data-f="time" id="time" value="${esc(s.schedule || "04:30")}" aria-label="發車時間"><button class="btn" data-act="schedule">${s.schedule ? "改成這個時間" : "打開"}</button>${s.schedule ? `<button class="btn" data-act="unschedule">關閉</button>` : ""}</div></div>`)}
@@ -787,11 +795,55 @@ function phoneBox() {
     : `<h3 id="phone-title">用手機遙控</h3><p>${esc((p && p.error) || (S.settings.phone ? "找不到這台電腦的區域網路位址，確認電腦有連上 Wi-Fi 或網路線。" : "遙控還沒打開，關掉這個視窗再按一次。"))}</p><div class="row" style="margin-top:1rem"><button class="btn grow" data-act="close">關閉</button></div>`;
   if (!box.open) box.showModal();
 }
+let labData;
+function labPreview(data) {
+  if (!data?.rows?.length || data.format !== "hsr-lab-1") return;
+  const dlg = $("#lab-box");
+  const choice = (name, id, paths) => data.rows.some(r=>r.panel[0]===name) ?
+    `<label>${name}命途 <select id="${id}"><option value="">請核對</option>${paths.map(p=>`<option>${p}</option>`).join("")}</select></label>`:"";
+  labData=data;
+  dlg.innerHTML=`<h2>核對遊戲帳號</h2><p>HoYoLAB · UID 尾碼 ${esc(data.uid.slice(-4))} · ${data.rows.length} 名角色</p>
+  <p class="tip">請與遊戲內 UID 逐碼核對。套用會切換本機配隊資料，遊戲不會自動換號。</p>
+  <div style="max-height:28vh;overflow:auto">${data.rows.map(({panel:a,rank})=>`<p><b>${esc(a[0])}</b> · ${esc(a[1])} · ${esc(rank)} 星魂<br><small>${esc(a[3])} ${a[4]==="行跡"?"":esc(a[4])}</small></p>`).join("")}</div>
+  <div class="row" style="flex-wrap:wrap;margin:.8rem 0">${choice("開拓者","lab-tb",["毀滅","存護","同諧","記憶","歡愉"])}${choice("三月七","lab-mar",["存護","巡獵"])}</div>
+  <label>遊戲 UID <input id="lab-confirm" inputmode="numeric" maxlength="10" autocomplete="off"></label>
+  <p id="lab-error" role="alert"></p>
+  <div class="row"><button class="btn" data-act="lab-use">套用並規劃</button><button class="btn" data-act="lab-cancel">取消</button></div>`;
+  dlg.onclose=()=>{labData=null;dlg.replaceChildren();};
+  dlg.showModal();
+}
+async function openLab(){
+  if (busy()) return toast("請先停止任務，再登入或切換帳號");
+  if (onPhone()) { location.assign("/open-hoyolab"); return; }
+  try {
+    const r=await fetch("/api/lab/open",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:"{}"});
+    const data=await r.json();
+    if(!r.ok) return toast(data.error);
+    labPreview(data);
+  } catch { toast("戰績視窗連線已中斷，請重新開啟"); }
+}
+async function useLab(b){
+  const paths={"開拓者":$("#lab-tb")?.value,"三月七":$("#lab-mar")?.value};
+  const confirm=$("#lab-confirm").value.trim();
+  const err=$("#lab-error");
+  if (confirm!==labData.uid) {err.textContent="UID 不符，原資料未變更。";return;}
+  if ([...$("#lab-box").querySelectorAll("select")].some(i=>!i.value)) {err.textContent="請選擇角色命途。";return;}
+  b.disabled=true;
+  try {
+    const r=await fetch("/api/lab/import",{method:"POST",headers:{"X-HSR":"1","Content-Type":"application/json"},body:JSON.stringify({snapshot:labData,confirm,paths})});
+    if(!r.ok){err.textContent=(await r.json()).error;return;}
+    $("#lab-box").close();planStamp=undefined;drawn.planKey=null;await refresh();go("build");toast("已依 HoYoLAB 戰績重新規劃");
+  } catch {err.textContent=lost();} finally {b.disabled=false;}
+}
+
 const flip = (list, id) => list.includes(id) ? list.filter(x => x !== id) : [...list, id];
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("[data-go],[data-act]"); if (!b || b.disabled) return;
   if (b.dataset.go) return go(b.dataset.go);
   const v = b.dataset.v, act = b.dataset.act;
+  if (act === "lab") return openLab();
+  if (act === "lab-cancel") return $("#lab-box").close();
+  if (act === "lab-use") return useLab(b);
   if (act === "screen") {
     b.disabled=true;
     try { await post("/api/game-screen",{action:v}); } finally { b.disabled=false; }
@@ -862,6 +914,9 @@ document.addEventListener("change", ev => {
 });
 go(["run","jade","teams","build","setup"].includes(store.get("page")) ? store.get("page") : "run");
 loop();
+if(typeof location!=="undefined" && location.hash==="#hoyolab" && location.hostname==="127.0.0.1" && location.port==="8720"){
+  history.replaceState(null,"","/");refresh().then(()=>{if(S?.local) openLab();});
+}
 </script>
 </body>
 </html>

@@ -77,6 +77,8 @@ def merged(defaults, saved):
     for key, value in (saved or {}).items():
         if key in result and isinstance(result[key], dict) and isinstance(value, dict) and key != "skins":
             result[key].update({k: v for k, v in value.items() if k in result[key]})
+            if key == "read" and "eidolon" in value:
+                result[key]["eidolon"] = value["eidolon"] is True
         elif key in result:
             result[key] = value
     return result
@@ -174,7 +176,42 @@ class Base:
         self.log_count = len(self.log)
         self.environment = {"code": "checking"}
         self.plan = load_json(self.user / "plan.json", None)
+        self.lab = None
+        active = self.state.get("lab_uid")
+        if isinstance(active,str) and re.fullmatch(r"[0-9]{9,10}",active):
+            self.lab = load_json(self.user/"hoyolab"/(active+".json"), None)
+            if not self.lab or self.lab.get("uid") != active:
+                self.lab = self.plan = None
         self._wake = threading.Event()
+
+    def activate_lab(self, record, path):
+        """Only a complete, explicitly matched account can replace the active plan."""
+        tables = getattr(self, "tables", None) or load_json(self.root/"data"/"domains.json", {})
+        domains = P.Domains(tables.get("drops"), tables.get("names"))
+        if self.kind == "desk":
+            march = self.connect()
+            if march:
+                domains = march.domains()
+        # Validate before changing the selected account or its plan.
+        plan = P.make_plan(self.guide, record, domains, self.settings, {})
+        if plan["unknown"] or not plan["builds"]:
+            raise Problem("攻略無法對應戰績，請更新攻略。")
+        save_json(path,record)
+        if self.state.get("lab_uid") != record["uid"]:
+            for key in ("sent","farmed","grown_at"):
+                self.state.pop(key,None)
+        self.state["lab_uid"] = record["uid"]
+        self.lab = record
+        if self.kind=="phone":
+            self.roster = record
+        self.plan_for(record, domains)
+
+    def use_scan(self):
+        if getattr(self,"lab",None):
+            self.lab = None
+            for key in ("lab_uid","sent","farmed","grown_at"):
+                self.state.pop(key,None)
+            self.save_state()
 
     def _before_startup_recovery(self):
         """子類別在寫入預設值前先處理可能重跑的工作。此時只能用路徑、設定與狀態。"""
@@ -227,6 +264,8 @@ class Base:
                 del farmed[cid]   # 角色升級過了，之前刷的素材已經用掉
         plan = P.make_plan(self.guide, export, domains, self.settings, farmed)
         plan["exported_at"], plan["complete"] = export.get("exported_at"), bool(export.get("complete"))
+        from bot.hoyolab import summary
+        plan["panel"] = {cid:summary(h) for cid,h in heroes.items() if h.get("source")=="hoyolab" or h.get("eidolon") is not None}
         plan["half"] = export.get("done") is False            # 手機版讀到一半就停了，先照讀到的排
         plan["failed"] = [f.get("name") for f in export.get("failed") or () if isinstance(f, dict)]
         plan["made_at"] = time.strftime("%Y-%m-%d %H:%M")
@@ -411,7 +450,7 @@ def clean(changes, guide):
             if value.get("scope") in ("team", "all"):
                 result[key]["scope"] = value["scope"]
         elif key in ("story", "read") and isinstance(value, dict):
-            result[key] = {k: bool(v) for k, v in value.items() if k in DEFAULTS[key]}
+            result[key] = {k: bool(v) for k, v in value.items() if k in DEFAULTS[key] or (key=="read" and k=="eidolon")}
         elif key == "ai" and isinstance(value, dict):
             result[key] = _ai(value)
         elif key == "jade" and isinstance(value, dict):
