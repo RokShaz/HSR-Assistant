@@ -56,3 +56,23 @@ class DownloadTest(unittest.TestCase):
         self.p.respond.step.side_effect = ["terms", None]
         Pilot.enter(self.p)
         self.p._please.assert_called_once()
+
+    def test_after_update_notices(self):
+        from bot.body import Body
+        from bot.layout import Touch
+        from bot.respond import Responder
+
+        body = Body(Mock(layout=Touch(1560)), None, Mock())
+        body.tap = Mock()
+        body.sleep = Mock()
+        responder = Responder(body)
+        success = screen(("提示", 780, 230), ("更新成功，遊戲即將重新啟動", 780, 343),
+                         ("確認", 780, 468))
+        self.assertEqual(responder.step(success), "confirm")
+        body.tap.assert_called_once_with(success.texts[-1])
+        body.tap.reset_mock()
+        terms = screen(("使用者協議和隱私權政策提示", 540, 165), ("全部同意以下協議", 430, 293),
+                       ("同意《使用者協議》（必選）", 442, 354), ("同意《隱私權政策》（必選）", 442, 414),
+                       ("取消", 530, 509), ("接受", 1020, 509))
+        self.assertEqual(responder.step(terms), "terms")
+        body.tap.assert_not_called()
