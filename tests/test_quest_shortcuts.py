@@ -1296,3 +1296,35 @@ class InterruptedInteraction(unittest.TestCase):
         self.assertFalse(self.q.last)
         self.assertFalse(self.q.proof)
         self.assertEqual(self.q.used[fold("調查")], 2)
+
+
+class ReconnectBackoff(Session):
+    def setUp(self):
+        super().setUp()
+        self.dialog = screen(("連線中斷", 780, 310), ("重新連線", 780, 540))
+
+    def test_recheck_before_third_attempt(self):
+        with patch.object(clock, "now", return_value=100) as now:
+            for t in (100, 106, 112):
+                now.return_value = t
+                self.assertEqual(self.respond.step(self.dialog), "reconnect")
+            self.assertEqual(self.actions(), ["重新連線"] * 2)
+            now.return_value = 137
+            self.respond.step(self.dialog)
+            self.assertEqual(len(self.actions()), 3)
+
+    def test_recovery_resets_backoff(self):
+        with patch.object(clock, "now", return_value=100):
+            self.respond.step(self.dialog)
+            self.respond.step(self.dialog)
+            world = screen()
+            world.map = Mock()
+            self.assertIsNone(self.respond.step(world))
+            self.respond.step(self.dialog)
+            self.assertEqual(len(self.actions()), 3)
+
+    def test_disappearing_prompt_does_not_consume_attempt(self):
+        self.gone(self.dialog)
+        self.respond.step(self.dialog)
+        self.assertFalse(self.sent)
+        self.assertEqual(self.respond.reconnect_count, 0)
