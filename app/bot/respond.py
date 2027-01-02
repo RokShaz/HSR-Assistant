@@ -67,6 +67,7 @@ class Responder:
         self.event = False        # 在玩活動，備戰和結算由專用流程處理
         self.market = False       # 貨幣戰爭的整頁選擇有人處理（market.py）
         self.chosen = {}          # 這段對話選過的選項，避免一直重複問同一句
+        self.reconnect_count, self.retry_after = 0, 0.0
         self.fight_since = 0.0
         self.losses = self.wins = 0
         self.fights = 0           # 打完幾場（贏的和輸的都算，大世界的戰鬥不一定看得到「勝利」）
@@ -89,6 +90,8 @@ class Responder:
     def step(self, view):
         """處理一次。回傳做了什麼（字串）；沒有要處理的回傳 None，表示在大世界或一般頁面。"""
         kind = self._step(view)
+        if kind in (None, "fight", "talk", "choose", "skip"):
+            self.reconnect_count, self.retry_after = 0, 0.0
         if kind != self.last and kind:
             self.run.trace("應對", kind, "")
         self.last = kind
@@ -390,8 +393,20 @@ class Responder:
         if W.AGAIN_ASK.match(whole):
             button = body.button(view, W.RETRY) or body.button(view, W.CONFIRM)
             if button:
-                self.run.say("連線中斷，重新連線")
-                body.tap(button)
+                # 重試兩次仍未恢復就拉長間隔，期間繼續辨識新畫面。
+                remaining = self.retry_after - clock.now()
+                if remaining > 0:
+                    body.sleep(min(3, remaining))
+                    return "reconnect"
+                if not body.tap(button, on=view):
+                    body.sleep(.5)
+                    return "reconnect"
+                self.reconnect_count += 1
+                if self.reconnect_count >= 2:
+                    self.retry_after = clock.now() + 30
+                    self.run.say("已重試連線，30 秒內不再重複點擊")
+                else:
+                    self.run.say("連線中斷，重新連線")
                 body.sleep(6)
                 return "reconnect"
         enter = view.find(W.ENTER)
