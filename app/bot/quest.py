@@ -402,8 +402,8 @@ class Quests:
         self.place = self._line([t for t in view.texts if view.w * .36 < t.x1 < view.w * .75 and 76 * u < t.y < 104 * u], u)      # 任務名稱上面那行小字：「翁法羅斯-『永恆聖城』奧赫瑪」
         self.link = ""                                         # 左上角上次寫的地點可能是前一步的
         tracked = body.button(view, W.TRACKED)
-        if tracked and again:
-            # 重新追蹤一次，遊戲會再問要不要傳送到附近
+        # 尋人記室內點追蹤無效時，保留追蹤直接前往。沒有入口才取消再追蹤。
+        if tracked and again and not (self.kind == "side" and body.button(view, W.TRAVEL)):
             self._track_tap(view, tracked)
             body.sleep(.8)
             view = body.look()
@@ -692,7 +692,12 @@ class Quests:
             self._did(steps.FOUGHT)
         if self.pending and kind_seen in ("talk", "choose", "skip", "gesture", "fight"):
             self.pending[1] = clock.now()    # 對話、戰鬥進行中不算時間，和 since 一樣；讀取、一般頁面照算
-        if kind_seen not in ("page", "unknown") and self.last and clock.now() - self.opened < 25:
+        if kind_seen in ("reconnect", "enter"):
+            # 重登後的位置和對話不能證明先前點擊有效。保留嘗試次數，重新定位。
+            self.last, self.opened = "", -99.0
+            self.spot, self.checked = None, -9.0
+            self.meters = self.heard = self.arrived = 0
+        elif kind_seen not in ("page", "unknown", "loading") and self.last and clock.now() - self.opened < 25:
             self.used[self.last] = 0         # 點了之後有對話、劇情、戰鬥：有用，下一步可能還要找同一個人
             self._did(steps.USED)
         if kind_seen == "page" and self._go_there(view) or kind_seen in ("page", "unknown") and (self._forward(view) or self._jumping()):
@@ -1025,6 +1030,9 @@ class Quests:
         # 找互動的字在真手機上一次要 .3 秒。離標記還遠、路也走得順的時候用不到，兩三秒看一次就好：少看這一塊，轉彎才來得及
         near_by = fresh or self.tour or self.walker.fails or (mark[2] <= 20 if mark else not led)
         prompts = self.prompts(view) if near_by else []
+        # 在路徑估算沿用舊距離之前，先用當前畫面排除遠處的調查。
+        if prompts and self._tea_step() and not self._at_tea_table(mark, view):
+            prompts = []
         if mark and mark[2] > 3 and not self.tour and not W.TIME_BOOK.match(self.goal):      # 看得到標記就是在對的時空了，旁邊的典籍再按會切回去
             prompts = [p for p in prompts if not W.TIME_BOOK.match(fold(p.text))]
         self.spot = mark[:2] if mark else None
@@ -1302,6 +1310,8 @@ class Quests:
                     found[found.index(twin)] = text
                 continue
             found.append(text)
+        if self._tea_step():
+            found = [t for t in found if fold(t.text) == fold("調查")]
         sit = self.kind in ("main", "side") and SIT.search(self.goal)
         return [t for t in found if not SKIP_PROMPT.match(fold(t.text)) and (sit or not SEAT.match(fold(t.text))) and not self._worn(fold(t.text))]
 
@@ -1327,8 +1337,30 @@ class Quests:
             return False
         return True
 
+    def _at_tea_table(self, mark, view=None):
+        # 重登或換步驟會清空距離。先看畫面和小地圖，兩者都消失才沿用記錄。
+        if mark:
+            return mark[2] <= 6
+        if view is not None and view.target is not None:
+            return self._beside(view)
+        return 0 < self.meters <= 6
+
+    def _tea_step(self):
+        # 「杜老闆」是茶的所有者，此時要調查茶桌，不要再找他聊天。
+        return (self.kind == "side" and self._plain(self.title) == fold("尋人記・得閒飲茶")
+                and self._plain(self.goal) == fold("品嚐杜老闆的新茶"))
+
+    def _guard_memory(self):
+        # 此步的目標沒有寫出 NPC 名稱，旁邊另有尤利安與小機器人。
+        return (self.kind == "side" and self._plain(self.title) == fold("尋人記・舊日重現")
+                and self._plain(self.goal) == fold("瞭解被忘卻的往事"))
+
     def _about(self, text):
         key = fold(text.text)
+        if self._tea_step():
+            return False  # 僅靠近標記才調查，避免遠處同名互動
+        if self._guard_memory():
+            return key == fold("銀鬃尉官")
         return len(key) >= 2 and (key in self.goal or any(key[i:i + 3] in self.goal for i in range(max(1, len(key) - 2))) and len(key) >= 3)
 
     def _stand_by(self, view, text, running):
@@ -1347,6 +1379,8 @@ class Quests:
                 return None                                    # 跳出別的畫面了，下一輪再看
             now = next((p for p in self.prompts(view) if near(fold(p.text), key) > .7), None)
             if now:
+                if self._tea_step() and not self._at_tea_table(view.marker(), view):
+                    return None
                 return now
             walker.atlas.follow(view.map)
             if walker.atlas.blind or walker.atlas.age != age or walker.toward(view, spot, fine=True) != "moving":
@@ -1410,7 +1444,10 @@ class Quests:
         if self.arrived > 1 and self._camera():
             return True
         hit, wait = (1, 2) if W.BEAT.match(self.goal) else (2, 1)
-        if self.arrived % 4 == hit:
+        if self.arrived % 4 == hit and (self._guard_memory() or self._tea_step()):
+            # 回憶和茶桌皆為互動目標，略微換位，再從新畫面辨識互動。
+            self.walker.nudge(self.arrived)
+        elif self.arrived % 4 == hit:
             hands.press("attack")          # 標記在敵人身上時，先手攻擊就會進戰鬥
             self.body.sleep(1.3)
         elif self.arrived % 4 == wait:

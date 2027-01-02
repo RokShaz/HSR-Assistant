@@ -89,7 +89,8 @@ class Pilot:
             raise Stuck("叫不出遊戲，先自己打開星穹鐵道再開始")
         end, strange = clock.now() + minutes * 60, None
         last, changed = None, clock.now()
-        download_limit = changed + 8 * 3600
+        download_start = None
+        report_at = 0
         while clock.now() < end:
             view = body.look()
             if view.has(W.METERED):
@@ -99,12 +100,19 @@ class Pilot:
             progress = download_progress(view)
             if progress and not view.has(W.TERMS, W.RETRY, W.CONFIRM, W.CANCEL):
                 now = clock.now()
-                if last is None or progress[1] != last[1] or progress[0] > last[0]:
-                    if last is None or progress[1] != last[1]:
-                        self.run.say(f"遊戲資源下載中，共 {progress[1]:g} MB，等待下載完成")
+                if download_start is None:
+                    download_start = now
+                done, total = progress
+                new_part = last is None or total != last[1]
+                if new_part or done > last[0]:
                     last, changed = progress, now
-                if now - changed >= 180 or now >= download_limit:
-                    raise Stuck("遊戲資源下載停滯或等候逾時，請檢查下載進度與連線")
+                if now - changed >= 180:
+                    raise Stuck(f"遊戲資源下載停滯，180 秒未見進展（{last[0]:.2f}/{total:.2f} MB），請檢查連線")
+                if now - download_start >= 8 * 3600:
+                    raise Stuck(f"遊戲資源下載等候已達 8 小時（{done:.2f}/{total:.2f} MB），請檢查進度")
+                if new_part or now >= report_at:
+                    self.run.say(f"遊戲資源下載中，{done:.2f}/{total:.2f} MB（{done / total:.1%}），等待下載完成")
+                    report_at = now + 600
                 strange, end = None, now + minutes * 60
                 body.sleep(5)
                 continue

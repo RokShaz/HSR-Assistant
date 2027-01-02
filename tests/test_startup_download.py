@@ -39,6 +39,31 @@ class DownloadTest(unittest.TestCase):
         self.p.respond.step.assert_called_once_with(world)
         self.p._please.assert_not_called()
 
+    def test_large_package_reports_progress_without_tapping(self):
+        def package(done):
+            return screen(("檔案下載中。支援後台下載，開啟通知權限可接收下載狀態推播。", 325, 610),
+                          ("0.6 %", 1120, 610), (f"2.04 MB/s ({done}MB／26388.10MB)", 1100, 650))
+        world = screen()
+        self.p.body.look.side_effect = [package(i + 37.26) for i in range(121)] + [world]
+        self.assertIs(Pilot.enter(self.p), world)
+        self.assertEqual(self.p.run.say.call_count, 2)
+        self.assertIn("157.26/26388.10 MB（0.6%）", self.p.run.say.call_args.args[0])
+        self.p.respond.step.assert_called_once_with(world)
+        self.p.body.back.assert_not_called()
+
+    def test_download_limit_is_distinct_from_stall(self):
+        self.p.body.look.side_effect = [downloading(5), downloading(20)]
+        self.p.body.sleep.side_effect = lambda _: self.advance(8 * 3600)
+        with self.assertRaisesRegex(Stuck, "已達 8 小時"):
+            Pilot.enter(self.p, minutes=481)
+
+    def test_speed_changes_do_not_reset_stall(self):
+        self.p.body.look.side_effect = [screen(("檔案下載中", 325, 610),
+            (f"{i} MB/s (157.26MB/26388.10MB)", 1100, 650)) for i in range(37)]
+        with self.assertRaisesRegex(Stuck, "下載停滯.*157.26"):
+            Pilot.enter(self.p)
+        self.assertEqual(self.elapsed, 180)
+
     def test_stalled(self):
         self.p.body.look.return_value = downloading(30.56)
         with self.assertRaisesRegex(Stuck, "下載停滯"):

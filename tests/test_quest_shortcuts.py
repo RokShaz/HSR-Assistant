@@ -909,6 +909,24 @@ class WhereTheTargetIs(unittest.TestCase):
         q._follow(page, False)
         return q
 
+    def test_indoor_side_retry_keeps_the_tracked_quest(self):
+        q = self.follow()
+        q.kind = "side"
+        q.body.tap.reset_mock()
+        q._travel.reset_mock()
+        page = screen(("尋人記・冷暖歲月", 710, 120), ("停止追蹤", 1060, 658), ("前往", 1300, 658))
+        self.assertTrue(q._follow(page, True))
+        q.body.tap.assert_called_once_with(page.texts[-1])
+        q._travel.assert_called_once_with(10, pressed=1)
+
+    def test_side_retry_without_travel_retracks(self):
+        q = self.follow()
+        q.kind = "side"
+        q.body.tap.reset_mock()
+        page = screen(("停止追蹤", 1060, 658))
+        q._follow(page, True)
+        self.assertEqual([c.args[0].text for c in q.body.tap.call_args_list], ["停止追蹤", "開始追蹤"])
+
     def test_a_place_cut_in_pieces_is_joined(self):
         """「翁法羅斯-「」「半神議院」黎明雲崖」分成兩段讀到：只拿前半段就查不到官方地圖。"""
         u = [Text("翁法羅斯-「", 613, 82, 705, 102), Text("半神議院」黎明雲崖", 712, 82, 880, 102), Text("200", 1100, 82, 1130, 102), Text("• 跟隨來古士", 622, 169, 850, 195)]
@@ -1150,3 +1168,163 @@ class OldDaysRoute(unittest.TestCase):
         for key, val in (("place", "行政區"), ("pending", ["重讀", 5]), ("blank", 0), ("title", "冒險鼴鼠隊")):
             with patch.object(self.q, key, val):
                 self.assertFalse(self.q._route_note())
+
+
+class GuardMemory(unittest.TestCase):
+    def setUp(self):
+        q = self.q = Quests(Mock())
+        q.kind, q.title, q.goal = "side", "尋人記・舊日重現", fold("瞭解被忘卻的往事")
+        q.walker = Mock()
+        q._camera = Mock(return_value=False)
+
+    def test_officer_is_the_objective(self):
+        for name in ("銀鬃尉官", "银鬃尉官"):
+            self.assertTrue(self.q._about(Text(name, 850, 420, 940, 440)))
+        self.assertFalse(self.q._about(Text("尤利安", 850, 420, 940, 440)))
+
+    def test_no_attack_before_dialogue_prompt(self):
+        self.q.arrived = 0
+        for _ in range(3):
+            self.q._near(Mock())
+        self.q.walker.nudge.assert_any_call(2)
+        self.q.body.hands.press.assert_not_called()
+
+    def test_other_objectives_do_not_inherit_the_exception(self):
+        self.q.title = "尋人記・得閒飲茶"
+        self.assertFalse(self.q._guard_memory())
+        self.q.title, self.q.goal = "寻人记旧日重现", fold("擊敗敵人")
+        self.assertFalse(self.q._guard_memory())
+
+
+class TeaTable(unittest.TestCase):
+    def setUp(self):
+        self.q = Quests(Mock())
+        self.q.kind, self.q.title, self.q.goal = "side", "尋人記・得閒飲茶", fold("品嚐杜老闆的新茶")
+        self.owner = Text("杜老闆", 974, 408, 1050, 434)
+        self.table = Text("調查", 974, 345, 1018, 371)
+
+    def read(self, *items):
+        v = view(scene(TEAL))
+        v.reader.read.return_value = list(items)
+        return self.q.prompts(v)
+
+    def test_distance_and_lost_marker(self):
+        self.q.meters = 0
+        self.assertFalse(self.q._at_tea_table(None))
+        self.assertTrue(self.q._at_tea_table((500, 300, 2)))
+        self.q.meters = 2
+        self.assertTrue(self.q._at_tea_table(None))
+        self.assertFalse(self.q._at_tea_table((500, 300, 10)))
+
+    def test_resume_with_only_minimap(self):
+        self.q._fresh()
+        v = Mock(target=(3, 4))
+        self.assertTrue(self.q._at_tea_table(None, v))
+        self.assertFalse(self.q._at_tea_table((500, 300, 10), v))
+        v.target = None
+        self.assertFalse(self.q._at_tea_table(None, v))
+
+    def test_far_minimap_overrides_previous_distance(self):
+        self.q.meters = 2
+        self.assertFalse(self.q._at_tea_table(None, Mock(target=(50, 0))))
+
+    def test_recheck_after_running_past_table(self):
+        self.q.walker = Mock()
+        self.q.meters = 2
+        stopped = self.q.body.look.return_value
+        stopped.marker.return_value = (500, 300, 11)
+        self.q.prompts = Mock(return_value=[self.table])
+        self.assertIsNone(self.q._stand_by(Mock(), self.table, True))
+        stopped.marker.return_value = (500, 300, 2)
+        self.assertIs(self.q._stand_by(Mock(), self.table, True), self.table)
+
+    def test_missing_investigation_prompt(self):
+        self.q.walker = Mock()
+        self.q.arrived = 0
+        for _ in range(3):
+            self.q._near(Mock())
+        self.q.walker.nudge.assert_any_call(2)
+        self.q.body.hands.press.assert_not_called()
+
+    def test_taste_not_shop(self):
+        self.assertEqual(self.read(self.owner, self.table), [self.table])
+        self.assertEqual(self.read(self.owner), [])
+        self.assertFalse(self.q._about(self.owner))
+
+    def test_find_owner_before_tasting(self):
+        self.q.goal = fold("在金人巷尋找杜老闆")
+        self.assertTrue(self.q._about(self.owner))
+        self.assertIn(self.owner, self.read(self.owner, self.table))
+
+    def test_other_chapters_unaffected(self):
+        self.q.title = "尋人記・舊日重現"
+        self.assertIn(self.owner, self.read(self.owner))
+
+
+class InterruptedInteraction(unittest.TestCase):
+    def setUp(self):
+        self.q = q = Quests(Mock())
+        q.respond = Mock()
+        q._stalled = Mock(return_value=False)
+        q.body.look.return_value = Mock(map=None, shutter=False, dark=True, fighting=False)
+        q.last, q.opened = fold("調查"), clock.now()
+        q.used[q.last] = 2
+        q.meters = q.heard = 2
+        q.spot = (450, 300)
+
+    def turn(self, kind):
+        self.q.respond.step.return_value = kind
+        self.q._turn()
+
+    def test_loading_then_dialogue(self):
+        self.turn("loading")
+        self.assertEqual(self.q.used[fold("調查")], 2)
+        self.assertFalse(self.q.proof)
+        self.turn("talk")
+        self.assertEqual(self.q.used[fold("調查")], 0)
+
+    def test_reconnect_drops_old_target(self):
+        self.turn("reconnect")
+        self.assertFalse(self.q.proof)
+        self.assertIsNone(self.q.spot)
+        self.assertEqual((self.q.meters, self.q.heard), (0, 0))
+        self.turn("talk")
+        self.assertEqual(self.q.used[fold("調查")], 2)
+
+    def test_login_does_not_verify_previous_tap(self):
+        self.turn("enter")
+        self.assertFalse(self.q.last)
+        self.assertFalse(self.q.proof)
+        self.assertEqual(self.q.used[fold("調查")], 2)
+
+
+class ReconnectBackoff(Session):
+    def setUp(self):
+        super().setUp()
+        self.dialog = screen(("連線中斷", 780, 310), ("重新連線", 780, 540))
+
+    def test_recheck_before_third_attempt(self):
+        with patch.object(clock, "now", return_value=100) as now:
+            for t in (100, 106, 112):
+                now.return_value = t
+                self.assertEqual(self.respond.step(self.dialog), "reconnect")
+            self.assertEqual(self.actions(), ["重新連線"] * 2)
+            now.return_value = 137
+            self.respond.step(self.dialog)
+            self.assertEqual(len(self.actions()), 3)
+
+    def test_recovery_resets_backoff(self):
+        with patch.object(clock, "now", return_value=100):
+            self.respond.step(self.dialog)
+            self.respond.step(self.dialog)
+            world = screen()
+            world.map = Mock()
+            self.assertIsNone(self.respond.step(world))
+            self.respond.step(self.dialog)
+            self.assertEqual(len(self.actions()), 3)
+
+    def test_disappearing_prompt_does_not_consume_attempt(self):
+        self.gone(self.dialog)
+        self.respond.step(self.dialog)
+        self.assertFalse(self.sent)
+        self.assertEqual(self.respond.reconnect_count, 0)
