@@ -692,7 +692,12 @@ class Quests:
             self._did(steps.FOUGHT)
         if self.pending and kind_seen in ("talk", "choose", "skip", "gesture", "fight"):
             self.pending[1] = clock.now()    # 對話、戰鬥進行中不算時間，和 since 一樣；讀取、一般頁面照算
-        if kind_seen not in ("page", "unknown") and self.last and clock.now() - self.opened < 25:
+        if kind_seen in ("reconnect", "enter"):
+            # 重登後的位置和對話不能證明先前點擊有效。保留嘗試次數，重新定位。
+            self.last, self.opened = "", -99.0
+            self.spot, self.checked = None, -9.0
+            self.meters = self.heard = self.arrived = 0
+        elif kind_seen not in ("page", "unknown", "loading") and self.last and clock.now() - self.opened < 25:
             self.used[self.last] = 0         # 點了之後有對話、劇情、戰鬥：有用，下一步可能還要找同一個人
             self._did(steps.USED)
         if kind_seen == "page" and self._go_there(view) or kind_seen in ("page", "unknown") and (self._forward(view) or self._jumping()):
