@@ -1259,3 +1259,40 @@ class TeaTable(unittest.TestCase):
     def test_other_chapters_unaffected(self):
         self.q.title = "尋人記・舊日重現"
         self.assertIn(self.owner, self.read(self.owner))
+
+
+class InterruptedInteraction(unittest.TestCase):
+    def setUp(self):
+        self.q = q = Quests(Mock())
+        q.respond = Mock()
+        q._stalled = Mock(return_value=False)
+        q.body.look.return_value = Mock(map=None, shutter=False, dark=True, fighting=False)
+        q.last, q.opened = fold("調查"), clock.now()
+        q.used[q.last] = 2
+        q.meters = q.heard = 2
+        q.spot = (450, 300)
+
+    def turn(self, kind):
+        self.q.respond.step.return_value = kind
+        self.q._turn()
+
+    def test_loading_then_dialogue(self):
+        self.turn("loading")
+        self.assertEqual(self.q.used[fold("調查")], 2)
+        self.assertFalse(self.q.proof)
+        self.turn("talk")
+        self.assertEqual(self.q.used[fold("調查")], 0)
+
+    def test_reconnect_drops_old_target(self):
+        self.turn("reconnect")
+        self.assertFalse(self.q.proof)
+        self.assertIsNone(self.q.spot)
+        self.assertEqual((self.q.meters, self.q.heard), (0, 0))
+        self.turn("talk")
+        self.assertEqual(self.q.used[fold("調查")], 2)
+
+    def test_login_does_not_verify_previous_tap(self):
+        self.turn("enter")
+        self.assertFalse(self.q.last)
+        self.assertFalse(self.q.proof)
+        self.assertEqual(self.q.used[fold("調查")], 2)
